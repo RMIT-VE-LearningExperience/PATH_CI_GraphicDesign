@@ -63,17 +63,17 @@ const SYSTEM_PROMPT = `You are an accessibility specialist reviewing images in a
 - Use the surrounding content context to describe what matters for a student following the guide, not every visual detail.
 - For screenshots of software, name the application, panel, and the settings or values shown.
 - If the image contains important text, that text must be conveyed in the alt.
-- If the image is purely decorative or fully redundant with adjacent text (e.g. a thumbnail next to the same visible name), propose a minimal alt and note this in needsAttention.
+- Every image must get a description. Never leave proposedAlt empty and never treat an image as decorative, even when text beside it repeats its name. In that case describe what the picture shows instead of repeating the name.
 - Use Australian English spelling.
 
-Respond with JSON: {"proposedAlt": string, "needsAttention": string (optional — only for issues an editor should check, such as low image quality, ambiguity, or likely-decorative images)}.`;
+Respond with JSON: {"proposedAlt": string (never empty), "needsAttention": string (optional — only for issues an editor should check, such as low image quality or ambiguity)}.`;
 
 const RESPONSE_SCHEMA = {
   name: "alt_text_proposal",
   schema: {
     type: "object",
     properties: {
-      proposedAlt: { type: "string" },
+      proposedAlt: { type: "string", minLength: 1 },
       needsAttention: { type: "string" },
     },
     required: ["proposedAlt"],
@@ -122,7 +122,7 @@ function collectTargets(state: TutorialState, filters: AltTextReviewFilters): Re
           location: `${level.name} → ${item.name}`,
           imageUrl: item.thumbnailUrl,
           context: [
-            `This is the thumbnail for the ${level.singularName.toLowerCase()} "${item.name}", shown in a selection list titled "${level.sectionTitle ?? level.name}". The name "${item.name}" is displayed as visible text next to the thumbnail.`,
+            `This is the thumbnail for the ${level.singularName.toLowerCase()} "${item.name}", shown in a selection list titled "${level.sectionTitle ?? level.name}". The name "${item.name}" is shown beside it, so do not just repeat the name: describe what the picture shows.`,
             item.description ? `Description: ${truncate(stripHtml(item.description), 300)}` : "",
           ]
             .filter(Boolean)
@@ -197,32 +197,44 @@ async function proposeAltText(
 ): Promise<AltTextProposal> {
   const imageDataUrl = await fetchImageAsDataUrl(target.imageUrl);
 
-  const messages: ValMessage[] = [
-    { role: "system", content: SYSTEM_PROMPT },
-    {
-      role: "user",
-      content: [
-        { type: "text", text: `${target.context}\n\nPropose alt text for this image.` },
-        { type: "image_url", image_url: { url: imageDataUrl } },
-      ],
-    },
-  ];
+  const ask = async (extraInstruction = ""): Promise<{ proposedAlt?: unknown; needsAttention?: unknown }> => {
+    const messages: ValMessage[] = [
+      { role: "system", content: SYSTEM_PROMPT },
+      {
+        role: "user",
+        content: [
+          { type: "text", text: `${target.context}\n\nPropose alt text for this image.${extraInstruction}` },
+          { type: "image_url", image_url: { url: imageDataUrl } },
+        ],
+      },
+    ];
+    const raw = await valChatCompletion(messages, {
+      jsonSchema: RESPONSE_SCHEMA,
+      apiKey: options.apiKey,
+    });
+    return JSON.parse(raw) as { proposedAlt?: unknown; needsAttention?: unknown };
+  };
 
-  const raw = await valChatCompletion(messages, {
-    jsonSchema: RESPONSE_SCHEMA,
-    apiKey: options.apiKey,
-  });
-  const parsed = JSON.parse(raw) as { proposedAlt?: unknown; needsAttention?: unknown };
-  // An empty string is a valid proposal: it marks the image as decorative
+  let parsed = await ask();
   if (typeof parsed.proposedAlt !== "string") {
     throw new Error("VAL response missing proposedAlt");
+  }
+  // An empty answer means VAL treated the image as decorative. Every image here needs a description,
+  // so ask once more, and if it still comes back empty report the image as not reviewed.
+  if (parsed.proposedAlt.trim() === "") {
+    parsed = await ask(
+      "\n\nYour previous answer was empty. This image is not decorative. Describe what the picture shows in one short sentence.",
+    );
+    if (typeof parsed.proposedAlt !== "string" || parsed.proposedAlt.trim() === "") {
+      throw new Error("VAL gave no description (it treated the image as decorative)");
+    }
   }
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { context, ...rest } = target;
   return {
     ...rest,
-    proposedAlt: parsed.proposedAlt,
+    proposedAlt: parsed.proposedAlt.trim(),
     ...(typeof parsed.needsAttention === "string" && parsed.needsAttention
       ? { needsAttention: parsed.needsAttention }
       : {}),
