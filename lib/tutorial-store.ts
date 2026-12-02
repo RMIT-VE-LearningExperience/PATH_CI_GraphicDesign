@@ -84,7 +84,7 @@ export type DeletedItem = {
   type: string;        // levelId or "step"
   parentId?: string;   // for steps: the parent item ID
   name: string;
-  location?: string;   // human-readable origin path, e.g. "Printer → Product"
+  location?: string;   // human-readable origin path, e.g. "Machine → Workflow"
   deletedAt: Date;
   deletedBy: string;
   data: Record<string, unknown>;
@@ -375,7 +375,7 @@ export async function getTutorialState(publishedOnly = false): Promise<TutorialS
   }
 
   // Load steps for the last-level items (steps, appendix, safety) and the
-  // first-level items (the overview shown on every product beneath them).
+  // first-level items (the overview shown on every workflow beneath them).
   // With a single level these are the same items.
   const steps: Record<string, Step[]> = {};
 

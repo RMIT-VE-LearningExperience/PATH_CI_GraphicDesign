@@ -53,9 +53,9 @@ import { DEFAULT_STEP_TAB_ACTIVE, DEFAULT_STEP_TAB_LABELS, groupSteps, isStepSec
 
 const PROGRESS_KEY = "path_guide_progress_v1";
 
-// A visitor who has been away for more than 24 hours counts as a new visit: the product opens on Printer
+// A visitor who has been away for more than 24 hours counts as a new visit: the workflow opens on Machine
 // Overview again and the Quick Safety Reminders pop-up shows again. The time of their last visit is kept in
-// the browser (localStorage), together with which products they have already seen it for, so it works across
+// the browser (localStorage), together with which workflows they have already seen it for, so it works across
 // tabs and after the browser is closed. Nothing is stored on the server.
 const LAST_VISIT_KEY = "path_last_visit_at";
 const NEW_VISIT_AFTER_MS = 24 * 60 * 60 * 1000;
@@ -589,12 +589,12 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
   }, [currentSteps]);
 
   // ── Tabs on the Steps page ──────────────────────────────────────────
-  // Printer Overview (written once per printer), Steps, and Appendix are tabs.
+  // Machine Overview (written once per machine), Steps, and Appendix are tabs.
   // Quick Safety Reminders is a pop-up. A tab with nothing in it is hidden.
 
   const tabLabels = state?.appSettings?.stepTabs ?? DEFAULT_STEP_TAB_LABELS;
-  const productId = parentEntry?.itemId ?? "";
-  const printerId = selectionStack[0]?.itemId ?? "";
+  const workflowId = parentEntry?.itemId ?? "";
+  const machineId = selectionStack[0]?.itemId ?? "";
 
   // Tabs an admin has switched off are hidden here, whatever they contain
   const tabActive = state?.appSettings?.stepTabsActive ?? DEFAULT_STEP_TAB_ACTIVE;
@@ -602,9 +602,9 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
   const sectionGroups = useMemo(() => {
     const pick = (ownerId: string, section: StepSection): StepGroup[] =>
       tabActive[section] ? groupSteps((state?.steps[ownerId] ?? []).filter((step) => step.section === section)) : [];
-    if (!state || !atSteps || !productId) return { overview: [], appendix: [], safety: [] } as Record<"overview" | "appendix" | "safety", StepGroup[]>;
-    return { overview: pick(printerId, "overview"), appendix: pick(productId, "appendix"), safety: pick(productId, "safety") };
-  }, [state, atSteps, productId, printerId, tabActive]);
+    if (!state || !atSteps || !workflowId) return { overview: [], appendix: [], safety: [] } as Record<"overview" | "appendix" | "safety", StepGroup[]>;
+    return { overview: pick(machineId, "overview"), appendix: pick(workflowId, "appendix"), safety: pick(workflowId, "safety") };
+  }, [state, atSteps, workflowId, machineId, tabActive]);
 
   const visibleTabs = useMemo((): StepSection[] => {
     const tabs: StepSection[] = [];
@@ -614,8 +614,8 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
     return tabs;
   }, [sectionGroups, stepEntries, tabActive]);
 
-  // The tab a visitor picked (or arrived on through ?tab=), tied to the product
-  // it was chosen for so moving to another product starts on Steps again
+  // The tab a visitor picked (or arrived on through ?tab=), tied to the workflow
+  // it was chosen for so moving to another workflow starts on Steps again
   const [tabChoice, setTabChoice] = useState<{ itemId: string; tab: StepSection } | null>(null);
   const urlTabRef = useRef<StepSection | null>(null);
   useEffect(() => {
@@ -623,14 +623,14 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
     if (isStepSection(requested)) urlTabRef.current = requested;
   }, []);
   useEffect(() => {
-    if (atSteps && productId && urlTabRef.current) {
-      setTabChoice({ itemId: productId, tab: urlTabRef.current });
+    if (atSteps && workflowId && urlTabRef.current) {
+      setTabChoice({ itemId: workflowId, tab: urlTabRef.current });
       urlTabRef.current = null;
     }
-  }, [atSteps, productId]);
+  }, [atSteps, workflowId]);
 
-  // The first time a visitor opens a product in a browser session it opens on
-  // Printer Overview (when it has one); after that it opens on Steps. A tab
+  // The first time a visitor opens a workflow in a browser session it opens on
+  // Machine Overview (when it has one); after that it opens on Steps. A tab
   // picked by the visitor, or named in the link, always wins.
   const [overviewFirstFor, setOverviewFirstFor] = useState<string | null>(null);
   const overviewSeenRef = useRef(new Set<string>());
@@ -639,27 +639,27 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
   // useEffect on the server, where layout effects only produce a warning
   const useTabEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
   useTabEffect(() => {
-    if (!atSteps || !productId || !hasOverviewTab) return;
-    const key = `path_overview_seen_${productId}`;
+    if (!atSteps || !workflowId || !hasOverviewTab) return;
+    const key = `path_overview_seen_${workflowId}`;
     let seen = overviewSeenRef.current.has(key);
     try { seen = seen || window.localStorage.getItem(key) === "1"; } catch { /* storage unavailable: fall back to the in-memory record */ }
     if (seen) return;
     overviewSeenRef.current.add(key);
     try { window.localStorage.setItem(key, "1"); } catch { /* ignore */ }
-    setOverviewFirstFor(productId);
-  }, [atSteps, productId, hasOverviewTab]);
+    setOverviewFirstFor(workflowId);
+  }, [atSteps, workflowId, hasOverviewTab]);
 
   const defaultTab: StepSection =
-    overviewFirstFor === productId && hasOverviewTab
+    overviewFirstFor === workflowId && hasOverviewTab
       ? "overview"
       : visibleTabs.includes("steps") ? "steps" : (visibleTabs[0] ?? "steps");
   const activeTab: StepSection =
-    tabChoice && tabChoice.itemId === productId && visibleTabs.includes(tabChoice.tab)
+    tabChoice && tabChoice.itemId === workflowId && visibleTabs.includes(tabChoice.tab)
       ? tabChoice.tab
       : defaultTab;
 
   function selectTab(tab: StepSection) {
-    setTabChoice({ itemId: productId, tab });
+    setTabChoice({ itemId: workflowId, tab });
     // Keep the address linkable to this tab without adding history entries
     const url = new URL(window.location.href);
     url.searchParams.set("tab", tab);
@@ -680,7 +680,7 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
     document.getElementById(`step-tab-${visibleTabs[next]}`)?.focus();
   }
 
-  // Quick Safety Reminders: shown once per browser session for each product
+  // Quick Safety Reminders: shown once per browser session for each workflow
   const [safetyOpen, setSafetyOpen] = useState(false);
   // When the pop-up opens by itself, "I have read..." stays locked until the visitor has scrolled
   // to the end. Reopening it from the "!" button is not locked.
@@ -709,8 +709,8 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
     setSafetyOpen(true);
   }
   useEffect(() => {
-    if (!atSteps || !productId || sectionGroups.safety.length === 0) return;
-    const key = `path_safety_seen_${productId}`;
+    if (!atSteps || !workflowId || sectionGroups.safety.length === 0) return;
+    const key = `path_safety_seen_${workflowId}`;
     let seen = safetySeenRef.current.has(key);
     try { seen = seen || window.localStorage.getItem(key) === "1"; } catch { /* storage unavailable: fall back to the in-memory record */ }
     if (seen) return;
@@ -718,10 +718,10 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
     try { window.localStorage.setItem(key, "1"); } catch { /* ignore */ }
     openSafety(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [atSteps, productId, sectionGroups.safety.length]);
+  }, [atSteps, workflowId, sectionGroups.safety.length]);
 
   // Keeps the last-visit time up to date while the app is in use, and starts a new visit (forgetting which
-  // products the overview and the safety pop-up were shown for) when the visitor comes back after more than 24 hours.
+  // workflows the overview and the safety pop-up were shown for) when the visitor comes back after more than 24 hours.
   useEffect(() => {
     if (isPreviewMode) return;
     let lastCheck = 0;
@@ -846,7 +846,7 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
   );
 
   // ── Accordion anchors, open state and up/down navigation ─────────────
-  // Every entry and sub-item in Printer Overview and Appendix has an id such as
+  // Every entry and sub-item in Machine Overview and Appendix has an id such as
   // "appendix-2" or "appendix-2-1". A link to one opens its tab and the sections
   // around it and scrolls to it, and the arrows step through them in order.
 
@@ -987,16 +987,16 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
   }, []);
   useEffect(() => {
     const target = hashTargetRef.current;
-    if (!target || !atSteps || !productId) return;
+    if (!target || !atSteps || !workflowId) return;
     const prefix = target.split("-")[0];
     const tab: StepSection = prefix === "step" ? "steps" : (prefix as "overview" | "appendix");
     if (!visibleTabs.includes(tab)) return;
-    if (activeTab !== tab) { setTabChoice({ itemId: productId, tab }); return; }
+    if (activeTab !== tab) { setTabChoice({ itemId: workflowId, tab }); return; }
     if (!accordionAnchors.some((a) => a.id === target)) { hashTargetRef.current = null; return; }
     hashTargetRef.current = null;
     goToAnchor(target, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hashTick, atSteps, productId, visibleTabs, activeTab, accordionAnchors]);
+  }, [hashTick, atSteps, workflowId, visibleTabs, activeTab, accordionAnchors]);
 
   const anchorIndex = anchorView.visible.indexOf(anchorView.active ?? "");
   const previousAnchor = anchorIndex > 0 ? anchorView.visible[anchorIndex - 1] : null;
@@ -1716,7 +1716,7 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
                     </Box>
                   </>
                 )}
-                {/* Tabs: Printer Overview, Steps and Appendix, each shown only when it has content. They share the sticky strip with the title so they stay in view while scrolling. */}
+                {/* Tabs: Machine Overview, Steps and Appendix, each shown only when it has content. They share the sticky strip with the title so they stay in view while scrolling. */}
                 {visibleTabs.length > 1 && (
                   <ToggleButtonGroup
                     exclusive

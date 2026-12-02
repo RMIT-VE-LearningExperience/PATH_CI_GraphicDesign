@@ -132,7 +132,7 @@ function collectTargets(state: TutorialState, filters: AltTextReviewFilters): Re
     }
   }
 
-  // Step images belong to the printer (overview) or the product (everything else)
+  // Step images belong to the machine (overview) or the workflow (everything else)
   if (!filters.levelId) {
     const itemById = new Map<string, { name: string; levelName: string }>();
     for (const level of levels) {

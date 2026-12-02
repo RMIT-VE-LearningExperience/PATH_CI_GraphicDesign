@@ -368,8 +368,8 @@ export default function AdminDashboard() {
   const tabLabels = state?.appSettings.stepTabs ?? DEFAULT_STEP_TAB_LABELS;
   const tabActive = state?.appSettings.stepTabsActive ?? DEFAULT_STEP_TAB_ACTIVE;
 
-  // The overview is written once per printer (the first-level item); every other
-  // tab belongs to the product being edited. With a single level they are the same.
+  // The overview is written once per machine (the first-level item); every other
+  // tab belongs to the workflow being edited. With a single level they are the same.
   function stepOwnerId(section: StepSection): string {
     return (section === "overview" ? navStack[0]?.itemId : parentEntry?.itemId) ?? "";
   }
@@ -384,7 +384,7 @@ export default function AdminDashboard() {
     return (state.steps[ownerId ?? ""] ?? []).filter((step) => step.section === stepTab);
   }, [state, atSteps, parentEntry, navStack, stepTab]);
 
-  // Each product opens on its Steps tab
+  // Each workflow opens on its Steps tab
   useEffect(() => { setStepTab("steps"); }, [parentEntry?.itemId]);
 
   const stepGroups = useMemo(() => groupSteps(currentSteps), [currentSteps]);
@@ -693,7 +693,7 @@ export default function AdminDashboard() {
       if (tabActiveDrafts[section] !== tabActive[section]) changedActive[section] = tabActiveDrafts[section];
     }
     if (Object.keys(changedNames).length === 0 && Object.keys(changedActive).length === 0) { leaveTabEditMode(); return; }
-    // Only what changed is sent; names and on/off settings apply to every product
+    // Only what changed is sent; names and on/off settings apply to every workflow
     const settings: Record<string, unknown> = {};
     if (Object.keys(changedNames).length > 0) settings.stepTabs = changedNames;
     if (Object.keys(changedActive).length > 0) settings.stepTabsActive = changedActive;
@@ -1237,7 +1237,7 @@ export default function AdminDashboard() {
               ))}
             </Box>
           ) : (
-            <Box role="tablist" aria-label="Sections of this product" onKeyDown={handleStepTabKeyDown} sx={{ display: "flex", flexWrap: "wrap", minWidth: 0 }}>
+            <Box role="tablist" aria-label="Sections of this workflow" onKeyDown={handleStepTabKeyDown} sx={{ display: "flex", flexWrap: "wrap", minWidth: 0 }}>
               {STEP_SECTIONS.map((section) => {
                 const selected = stepTab === section;
                 return (
@@ -1294,7 +1294,7 @@ export default function AdminDashboard() {
               onClick={() => (editingTabs ? leaveTabEditMode() : startEditingTabs())}
               aria-label="Rename the tabs"
               aria-pressed={editingTabs}
-              title="Rename the tabs (applies to every product)"
+              title="Rename the tabs (applies to every workflow)"
               sx={{ color: "#000054", bgcolor: editingTabs ? "rgba(0,0,84,0.12)" : "transparent" }}
             >
               <EditIcon fontSize="small" />
@@ -1311,12 +1311,12 @@ export default function AdminDashboard() {
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 2, mb: 3 }}>
           <Typography variant="body2" color="text.secondary">
             {stepTab === "overview"
-              ? `Written once for ${navStack[0]?.itemName ?? "this printer"} and shown on every product under it. Shown to visitors as an accordion.`
+              ? `Written once for ${navStack[0]?.itemName ?? "this machine"} and shown on every workflow under it. Shown to visitors as an accordion.`
               : stepTab === "steps"
                 ? "Numbered steps. Drag to reorder, and nest sub-steps under a main step."
                 : stepTab === "appendix"
-                  ? "Extra reference material for this product. Shown to visitors as an accordion."
-                  : "Shown to visitors as a pop-up the first time they open this product in a browser session."}
+                  ? "Extra reference material for this workflow. Shown to visitors as an accordion."
+                  : "Shown to visitors as a pop-up the first time they open this workflow in a browser session."}
           </Typography>
           <Button
             variant="contained"

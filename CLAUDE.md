@@ -10,5 +10,5 @@ Project PATH app. Remote: `RMIT-VE-LearningExperience/PATH_CI_GraphicDesign`.
 
 ## Content imports (Canvas → this app)
 - Import one entry at a time, never in bulk.
-- For each entry: inspect the Canvas page (read-only), propose the mapping (Course/Product naming, scope, Step granularity), get explicit sign-off, then import, then verify via `/api/tutorial`.
+- For each entry: inspect the Canvas page (read-only), propose the mapping (Course/Workflow naming, scope, Step granularity), get explicit sign-off, then import, then verify via `/api/tutorial`.
 - Don't enumerate a Canvas account to find a resource. Ask for the direct link.
