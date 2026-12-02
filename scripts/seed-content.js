@@ -37,12 +37,17 @@ const app = initializeApp({ credential: loadCredential() });
 const databaseId = process.env.FIREBASE_DATABASE_ID || "(default)";
 const db = getFirestore(app, databaseId);
 
-// Printer > Product > Steps. Products are type2 (created under each printer, with their
-// own settings), so there is no shared "Paper Type" level.
+// Machine > Workflow > Steps. Workflows are type2 (created under each machine, with their
+// own settings), so there is no shared "Paper Type" level. The names are singular on purpose
+// ("Machine", "Workflow"), so the plural slot repeats them.
+//
+// WARNING: this overwrites settings/hierarchy and settings/appSettings completely, resetting the
+// level names, section titles and subtitles, tab names and tab on/off switches that admins have set.
+// It is meant for a brand-new database only. Do not re-run it against live content.
 const hierarchy = {
   levels: [
-    { id: "level_1", name: "Printers", singularName: "Printer", type: null,    enabled: true, order: 1 },
-    { id: "level_2", name: "Products", singularName: "Product", type: "type2", enabled: true, order: 2 },
+    { id: "level_1", name: "Machine",  singularName: "Machine",  type: null,    enabled: true, order: 1 },
+    { id: "level_2", name: "Workflow", singularName: "Workflow", type: "type2", enabled: true, order: 2 },
   ],
 };
 
