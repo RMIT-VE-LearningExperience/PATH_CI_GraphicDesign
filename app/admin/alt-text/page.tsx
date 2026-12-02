@@ -20,6 +20,7 @@ import {
 import {
   ArrowBack as ArrowBackIcon,
   AutoAwesome as AutoAwesomeIcon,
+  Check as CheckIcon,
   Replay as ReplayIcon,
   Save as SaveIcon,
   WarningAmber as WarningAmberIcon,
@@ -45,11 +46,29 @@ type Row = {
   stepId?: string;
   location: string;
   imageUrl: string;
+  // What is saved: undefined = nobody has decided yet, "" = decorative, anything else = the alt text
   currentAlt?: string;
   draftAlt: string;
-  touched: boolean;
+  // Draft state of the Decorative button. While on, the alt text box is hidden and the image is saved as decorative.
+  decorative: boolean;
+  // The text that was in the box before Decorative was switched on, so switching it off brings it back
+  lastText?: string;
   valNote?: string;
 };
+
+// A row has unsaved changes when what is on screen differs from what is saved
+function isDirty(row: Row): boolean {
+  if (row.decorative) return row.currentAlt !== "";
+  const text = row.draftAlt.trim();
+  if (text !== "") return text !== row.currentAlt;
+  // No text and not decorative: only a change if something was saved (it was cleared, or Decorative was switched off)
+  return row.currentAlt !== undefined;
+}
+
+// An empty box cannot be saved on its own, because an empty alt text means "decorative"
+function needsText(row: Row): boolean {
+  return !row.decorative && row.draftAlt.trim() === "" && isDirty(row);
+}
 
 function buildRows(state: TutorialState): Row[] {
   const rows: Row[] = [];
@@ -69,7 +88,7 @@ function buildRows(state: TutorialState): Row[] {
         imageUrl: item.thumbnailUrl,
         currentAlt: item.thumbnailAlt,
         draftAlt: item.thumbnailAlt ?? "",
-        touched: false,
+        decorative: item.thumbnailAlt === "",
       });
     }
   }
@@ -103,7 +122,7 @@ function buildRows(state: TutorialState): Row[] {
             imageUrl,
             currentAlt,
             draftAlt: currentAlt ?? "",
-            touched: false,
+            decorative: currentAlt === "",
           });
         });
       });
@@ -182,7 +201,12 @@ export default function AltTextPage() {
     [rows, tab, missingOnly],
   );
 
-  const dirtyRows = useMemo(() => rows.filter((row) => row.touched), [rows]);
+  const dirtyRows = useMemo(() => rows.filter(isDirty), [rows]);
+  // Only rows that can actually be saved; the rest are waiting for text or for Decorative to be switched on
+  const savableRows = useMemo(() => dirtyRows.filter((row) => !needsText(row)), [dirtyRows]);
+  const blockedCount = dirtyRows.length - savableRows.length;
+  const missingCount = rows.filter((r) => r.currentAlt === undefined).length;
+  const decorativeCount = rows.filter((r) => r.currentAlt === "").length;
   const allVisibleSelected =
     visibleRows.length > 0 && visibleRows.every((row) => selected.has(row.key));
 
@@ -198,6 +222,17 @@ export default function AltTextPage() {
 
   function updateRow(key: string, patch: Partial<Row>) {
     setRows((prev) => prev.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+  }
+
+  function toggleDecorative(key: string) {
+    setRows((prev) =>
+      prev.map((row) => {
+        if (row.key !== key) return row;
+        // Off again: bring back the text that was in the box (empty if it was saved as decorative)
+        if (row.decorative) return { ...row, decorative: false, draftAlt: row.lastText ?? (row.currentAlt ?? ""), lastText: undefined };
+        return { ...row, decorative: true, lastText: row.draftAlt, valNote: undefined };
+      }),
+    );
   }
 
   function toggleSelected(key: string) {
@@ -220,8 +255,17 @@ export default function AltTextPage() {
 
   // ── VAL generation ────────────────────────────────────────────────────
 
+  // A whole selection leaves rows marked decorative alone, so a deliberate choice is not overridden. Pressing
+  // the sparkle button on one row asks for that row explicitly, so it is included.
   const generateForIds = useCallback(
-    async (ids: string[]) => {
+    async (requested: string[], options: { includeDecorative: boolean } = { includeDecorative: false }) => {
+      const decorativeKeys = new Set(rows.filter((r) => r.decorative).map((r) => r.key));
+      const ids = options.includeDecorative ? requested : requested.filter((id) => !decorativeKeys.has(id));
+      const leftAlone = requested.length - ids.length;
+      if (requested.length > 0 && ids.length === 0) {
+        setToast({ message: "Those images are marked decorative, so VAL left them alone. Use the sparkle button on a row to generate for it anyway.", severity: "warning" });
+        return;
+      }
       if (ids.length === 0 || generating) return;
       setGenerating({ done: 0, total: ids.length });
       const token = await getAuthToken();
@@ -257,12 +301,13 @@ export default function AltTextPage() {
               if (failed) return { ...row, valNote: `Not reviewed: ${failed.reason}` };
               const proposal = data.proposals?.find((p) => p.key === row.key);
               if (!proposal) return row;
+              // A description is never empty, so the image is no longer decorative
+              if (proposal.proposedAlt.trim() === "") return { ...row, valNote: "Not reviewed: VAL gave no description" };
               return {
                 ...row,
                 draftAlt: proposal.proposedAlt,
-                // A proposal for a never-reviewed image is always a change:
-                // saving "" records the "decorative" decision explicitly
-                touched: row.currentAlt === undefined || proposal.proposedAlt !== row.currentAlt,
+                decorative: false,
+                lastText: undefined,
                 valNote: proposal.needsAttention,
               };
             }),
@@ -278,7 +323,10 @@ export default function AltTextPage() {
           // The request worked but nothing came back, so do not report success
           setToast({ message: "VAL did not return any suggestions. Try again, or refresh this page if the content changed recently.", severity: "warning" });
         } else {
-          setToast({ message: "VAL proposals generated", severity: "success" });
+          setToast({
+            message: `VAL proposals generated${leftAlone > 0 ? `. ${leftAlone} decorative image(s) were left alone.` : ""}`,
+            severity: "success",
+          });
         }
       } catch {
         setToast({ message: "VAL request failed", severity: "error" });
@@ -286,20 +334,22 @@ export default function AltTextPage() {
         setGenerating(null);
       }
     },
-    [generating, getAuthToken, valApiKey],
+    [rows, generating, getAuthToken, valApiKey],
   );
 
   // ── Apply ─────────────────────────────────────────────────────────────
 
   async function applyChanges() {
-    if (dirtyRows.length === 0 || applying) return;
+    if (savableRows.length === 0 || applying) return;
     setApplying(true);
     try {
-      const entries: AltTextEntry[] = dirtyRows.map((row) =>
+      const altFor = (row: Row) => (row.decorative ? "" : row.draftAlt.trim());
+      const entries: AltTextEntry[] = savableRows.map((row) =>
         row.kind === "item-thumbnail"
-          ? { kind: "item-thumbnail", levelId: row.levelId!, itemId: row.itemId!, alt: row.draftAlt.trim() }
-          : { kind: "step-image", parentItemId: row.parentItemId!, stepId: row.stepId!, imageUrl: row.imageUrl, alt: row.draftAlt.trim() },
+          ? { kind: "item-thumbnail", levelId: row.levelId!, itemId: row.itemId!, alt: altFor(row) }
+          : { kind: "step-image", parentItemId: row.parentItemId!, stepId: row.stepId!, imageUrl: row.imageUrl, alt: altFor(row) },
       );
+      const savedKeys = new Set(savableRows.map((row) => row.key));
       const token = await getAuthToken();
       const res = await fetch("/api/tutorial", {
         method: "POST",
@@ -313,10 +363,16 @@ export default function AltTextPage() {
       }
       setRows((prev) =>
         prev.map((row) =>
-          row.touched ? { ...row, currentAlt: row.draftAlt.trim(), draftAlt: row.draftAlt.trim(), touched: false } : row,
+          savedKeys.has(row.key)
+            ? { ...row, currentAlt: altFor(row), draftAlt: altFor(row), decorative: row.decorative, lastText: undefined }
+            : row,
         ),
       );
-      setToast({ message: `Saved alt text for ${entries.length} image(s)`, severity: "success" });
+      setToast(
+        blockedCount > 0
+          ? { message: `Saved ${entries.length} image(s). ${blockedCount} not saved: they need alt text, or Decorative switched on.`, severity: "warning" }
+          : { message: `Saved alt text for ${entries.length} image(s)`, severity: "success" },
+      );
     } catch {
       setToast({ message: "Failed to save alt text", severity: "error" });
     } finally {
@@ -392,12 +448,17 @@ export default function AltTextPage() {
         <Button
           variant="contained"
           startIcon={applying ? <CircularProgress size={16} sx={{ color: "inherit" }} /> : <SaveIcon />}
-          disabled={dirtyRows.length === 0 || applying || !!generating}
+          disabled={savableRows.length === 0 || applying || !!generating}
           onClick={() => void applyChanges()}
           sx={{ bgcolor: TEAL, "&:hover": { bgcolor: "#00003f" }, textTransform: "none" }}
         >
-          Apply {dirtyRows.length > 0 ? `${dirtyRows.length} change(s)` : "changes"}
+          Apply {savableRows.length > 0 ? `${savableRows.length} change(s)` : "changes"}
         </Button>
+        {blockedCount > 0 && (
+          <Typography role="status" variant="caption" sx={{ color: "#F0C36D", maxWidth: 190, lineHeight: 1.3 }}>
+            {blockedCount} image(s) need alt text or Decorative before they can be saved
+          </Typography>
+        )}
       </Box>
 
       {generating && <LinearProgress aria-label="Alt text generation progress" sx={{ "& .MuiLinearProgress-bar": { bgcolor: TEAL } }} variant="determinate" value={(generating.done / generating.total) * 100} />}
@@ -420,8 +481,15 @@ export default function AltTextPage() {
             ...(missingOnly ? { bgcolor: TEAL, "&:hover": { bgcolor: "#00003f" } } : { color: TEAL }),
           }}
         >
-          Missing alt only ({rows.filter((r) => r.currentAlt === undefined).length})
+          Missing alt only ({missingCount})
         </Button>
+        <Chip
+          size="small"
+          variant="outlined"
+          label={`Decorative: ${decorativeCount}`}
+          aria-label={`${decorativeCount} image(s) saved as decorative`}
+          sx={{ color: "#45443F", borderColor: "#B5B1A5", fontWeight: 600 }}
+        />
       </Box>
 
       {/* Table */}
@@ -451,7 +519,7 @@ export default function AltTextPage() {
                 display: "flex", alignItems: "center", gap: 2,
                 bgcolor: "#FFF", borderRadius: 2, px: 2, py: 1.5,
                 border: "1px solid",
-                borderColor: row.touched ? TEAL : "#E3DFD5",
+                borderColor: isDirty(row) ? TEAL : "#E3DFD5",
               }}
             >
               <Checkbox
@@ -489,27 +557,50 @@ export default function AltTextPage() {
                   />
                   {row.currentAlt === undefined ? (
                     <Chip size="small" label="No alt set" variant="outlined" sx={{ fontSize: "0.65rem", height: 20, color: "#7A5C00", borderColor: "#7A5C00" }} />
-                  ) : row.currentAlt === "" ? (
-                    <Chip size="small" label="Decorative" variant="outlined" sx={{ fontSize: "0.65rem", height: 20 }} />
                   ) : null}
-                  {row.touched && (
+                  {isDirty(row) && (
                     <Chip size="small" label="Unsaved" sx={{ fontSize: "0.65rem", height: 20, bgcolor: TEAL, color: "#FFF" }} />
                   )}
                 </Stack>
               </Box>
-              <Box sx={{ flex: 2, display: "flex", flexDirection: "column", gap: 0.5 }}>
-                <TextField
-                  fullWidth
+              <Box sx={{ flex: 2, display: "flex", flexDirection: "column", gap: 0.75 }}>
+                {/* Decorative button: on, the image is saved as decorative and the box is hidden */}
+                <Button
                   size="small"
-                  multiline
-                  maxRows={3}
-                  placeholder="Empty = decorative image"
-                  value={row.draftAlt}
-                  inputProps={{ "aria-label": `Alt text for ${row.location}` }}
-                  onChange={(e) => updateRow(row.key, { draftAlt: e.target.value, touched: true })}
-                  sx={{ "& .MuiOutlinedInput-root.Mui-focused fieldset": { borderColor: TEAL } }}
-                />
-                {row.valNote && (
+                  onClick={() => toggleDecorative(row.key)}
+                  aria-pressed={row.decorative}
+                  aria-label={`Decorative: ${row.location}`}
+                  variant={row.decorative ? "contained" : "outlined"}
+                  startIcon={row.decorative ? <CheckIcon fontSize="small" /> : undefined}
+                  sx={{
+                    alignSelf: "flex-start", textTransform: "none", fontWeight: 600, minHeight: 32,
+                    ...(row.decorative
+                      ? { bgcolor: TEAL, color: "#FFF", "&:hover": { bgcolor: "#00003f" } }
+                      : { color: TEAL, borderColor: TEAL }),
+                  }}
+                >
+                  Decorative
+                </Button>
+                {row.decorative ? (
+                  <Typography variant="body2" sx={{ color: "#62615C" }}>
+                    Marked decorative: screen readers will skip this image.
+                  </Typography>
+                ) : (
+                  <TextField
+                    fullWidth
+                    size="small"
+                    multiline
+                    maxRows={3}
+                    placeholder="Describe the image"
+                    value={row.draftAlt}
+                    error={needsText(row)}
+                    helperText={needsText(row) ? "Enter alt text or mark the image as decorative." : undefined}
+                    inputProps={{ "aria-label": `Alt text for ${row.location}` }}
+                    onChange={(e) => updateRow(row.key, { draftAlt: e.target.value })}
+                    sx={{ "& .MuiOutlinedInput-root.Mui-focused fieldset": { borderColor: TEAL } }}
+                  />
+                )}
+                {!row.decorative && row.valNote && (
                   <Typography variant="caption" sx={{ display: "flex", alignItems: "flex-start", gap: 0.5, color: "#7A5C00" }}>
                     <WarningAmberIcon aria-hidden="true" sx={{ fontSize: 16, mt: "1px" }} />
                     <span><strong>VAL note:</strong> {row.valNote}</span>
@@ -523,7 +614,7 @@ export default function AltTextPage() {
                       size="small"
                       disabled={!!generating || applying}
                       aria-label={`Generate alt text with VAL for ${row.location}`}
-                      onClick={() => void generateForIds([row.key])}
+                      onClick={() => void generateForIds([row.key], { includeDecorative: true })}
                       sx={{ color: TEAL }}
                     >
                       <AutoAwesomeIcon fontSize="small" />
@@ -534,9 +625,9 @@ export default function AltTextPage() {
                   <span>
                     <IconButton
                       size="small"
-                      disabled={!row.touched}
+                      disabled={!isDirty(row)}
                       aria-label={`Reset alt text to last save for ${row.location}`}
-                      onClick={() => updateRow(row.key, { draftAlt: row.currentAlt ?? "", touched: false, valNote: undefined })}
+                      onClick={() => updateRow(row.key, { draftAlt: row.currentAlt ?? "", decorative: row.currentAlt === "", lastText: undefined, valNote: undefined })}
                     >
                       <ReplayIcon fontSize="small" />
                     </IconButton>
