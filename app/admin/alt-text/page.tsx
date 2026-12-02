@@ -226,6 +226,7 @@ export default function AltTextPage() {
       setGenerating({ done: 0, total: ids.length });
       const token = await getAuthToken();
       let skippedCount = 0;
+      let proposalCount = 0;
 
       try {
         for (let i = 0; i < ids.length; i += GENERATE_BATCH_SIZE) {
@@ -251,6 +252,9 @@ export default function AltTextPage() {
 
           setRows((prev) =>
             prev.map((row) => {
+              const failed = data.skipped?.find((x) => x.key === row.key);
+              // An image VAL could not review keeps what is in the box and says why underneath it
+              if (failed) return { ...row, valNote: `Not reviewed: ${failed.reason}` };
               const proposal = data.proposals?.find((p) => p.key === row.key);
               if (!proposal) return row;
               return {
@@ -264,14 +268,18 @@ export default function AltTextPage() {
             }),
           );
           skippedCount += data.skipped?.length ?? 0;
+          proposalCount += data.proposals?.length ?? 0;
           setGenerating({ done: Math.min(i + batch.length, ids.length), total: ids.length });
         }
 
-        setToast(
-          skippedCount > 0
-            ? { message: `Done, but ${skippedCount} image(s) could not be reviewed`, severity: "warning" }
-            : { message: "VAL proposals generated", severity: "success" },
-        );
+        if (skippedCount > 0) {
+          setToast({ message: `Done, but ${skippedCount} image(s) could not be reviewed. The reason is shown under each one.`, severity: "warning" });
+        } else if (proposalCount === 0) {
+          // The request worked but nothing came back, so do not report success
+          setToast({ message: "VAL did not return any suggestions. Try again, or refresh this page if the content changed recently.", severity: "warning" });
+        } else {
+          setToast({ message: "VAL proposals generated", severity: "success" });
+        }
       } catch {
         setToast({ message: "VAL request failed", severity: "error" });
       } finally {
@@ -522,12 +530,12 @@ export default function AltTextPage() {
                     </IconButton>
                   </span>
                 </Tooltip>
-                <Tooltip title="Reset to saved value">
+                <Tooltip title="Reset to last save">
                   <span>
                     <IconButton
                       size="small"
                       disabled={!row.touched}
-                      aria-label={`Reset alt text to saved value for ${row.location}`}
+                      aria-label={`Reset alt text to last save for ${row.location}`}
                       onClick={() => updateRow(row.key, { draftAlt: row.currentAlt ?? "", touched: false, valNote: undefined })}
                     >
                       <ReplayIcon fontSize="small" />
