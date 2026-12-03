@@ -47,6 +47,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { trackEvent } from "./GoogleAnalytics";
 import Footer from "./Footer";
 import type { Item, Level, RelationshipEntry, Step, TutorialState } from "../../lib/tutorial-store";
+import { getVideoEmbedUrl, isDirectVideoFile } from "../../lib/video-embed";
 import { DEFAULT_STEP_TAB_ACTIVE, DEFAULT_STEP_TAB_LABELS, groupSteps, isStepSection, type StepGroup, type StepSection } from "../../lib/step-groups";
 
 // ── Constants ─────────────────────────────────────────────────────────
@@ -130,15 +131,6 @@ const mainFocusSx = {
 function scrollToTop() {
   const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
-}
-
-function getVideoEmbedUrl(url: string): string | null {
-  const ytMatch = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
-  if (ytMatch) return `https://www.youtube.com/embed/${ytMatch[1]}`;
-  const vimeoMatch = url.match(/vimeo\.com\/(\d+)/);
-  if (vimeoMatch) return `https://player.vimeo.com/video/${vimeoMatch[1]}`;
-  if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(url)) return url;
-  return null;
 }
 
 function sanitizeHtml(html: string): string {
@@ -755,7 +747,7 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
   // and the safety pop-up
   function renderStepBody(step: Step) {
     const embedUrl = step.videoUrl ? getVideoEmbedUrl(step.videoUrl) : null;
-    const isDirectVideo = /\.(mp4|webm|ogg)(\?.*)?$/i.test(step.videoUrl ?? "");
+    const isDirectVideo = isDirectVideoFile(step.videoUrl ?? "");
     const safeHtml = step.contentHtml ? sanitizeHtml(step.contentHtml) : "";
     return (
       <>

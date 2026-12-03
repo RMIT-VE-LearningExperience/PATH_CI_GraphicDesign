@@ -57,6 +57,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "../auth-provider";
 import { getAuthInstance } from "../../lib/firebase-client";
 import type { Item, Level, RelationshipEntry, Step, TutorialState } from "../../lib/tutorial-store";
+import { getVideoEmbedUrl, isDirectVideoFile } from "../../lib/video-embed";
 import { DEFAULT_STEP_TAB_ACTIVE, DEFAULT_STEP_TAB_LABELS, STEP_SECTIONS, STEP_TAB_LABEL_MAX_LENGTH, groupSteps, type StepSection } from "../../lib/step-groups";
 
 import Sidebar from "./Sidebar";
@@ -79,15 +80,6 @@ const visuallyHiddenSx = {
   position: "absolute", width: "1px", height: "1px", padding: 0, margin: "-1px",
   overflow: "hidden", clip: "rect(0, 0, 0, 0)", whiteSpace: "nowrap", border: 0,
 } as const;
-
-function getVideoEmbedUrl(url: string): string | null {
-  const yt = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&\s]+)/);
-  if (yt) return `https://www.youtube.com/embed/${yt[1]}`;
-  const vi = url.match(/vimeo\.com\/(\d+)/);
-  if (vi) return `https://player.vimeo.com/video/${vi[1]}`;
-  if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(url)) return url;
-  return null;
-}
 
 // ── Types ─────────────────────────────────────────────────────────────
 
@@ -1152,7 +1144,7 @@ export default function AdminDashboard() {
                     )}
                     {step.videoUrl && getVideoEmbedUrl(step.videoUrl) && (
                       <Box sx={{ mt: 1 }}>
-                        {/\.(mp4|webm|ogg)(\?.*)?$/i.test(step.videoUrl) ? (
+                        {isDirectVideoFile(step.videoUrl) ? (
                           <Box component="video" controls src={step.videoUrl} sx={{ width: "100%", borderRadius: 1 }} />
                         ) : (
                           <Box sx={{ position: "relative", width: "100%", paddingBottom: "56.25%", borderRadius: 1, overflow: "hidden" }}>
