@@ -48,21 +48,18 @@ export async function POST(req: NextRequest) {
       // Empty body: review all content images
     }
 
-    // Optional per-request VAL key from the GUI; never logged or stored
-    const apiKey = req.headers.get("x-val-api-key")?.trim() || undefined;
-    if (!apiKey && !process.env.VAL_API_KEY) {
+    if (!process.env.VAL_API_KEY?.trim()) {
       return NextResponse.json(
-        { error: "No VAL API key — enter your key in the field above and try again" },
-        { status: 400 },
+        { error: "The server is missing its VAL configuration for alt-text generation." },
+        { status: 503 },
       );
     }
 
-    const result = await reviewContentImages(filters, { apiKey });
+    const result = await reviewContentImages(filters);
     return NextResponse.json(result);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     console.error("Alt text review error:", error);
-    const status = message.includes("VAL_API_KEY") ? 503 : 500;
-    return NextResponse.json({ error: message }, { status });
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
