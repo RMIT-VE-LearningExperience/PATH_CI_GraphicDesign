@@ -23,16 +23,7 @@ import RichTextEditor from "../RichTextEditor";
 import { validateImageFile, processUpload } from "../utils/imageUpload";
 import { DIALOG_PAPER_SX, DIALOG_TITLE_SX, DIALOG_ACTIONS_SX, PRIMARY_BTN_SX, CANCEL_BTN_SX, UPLOAD_BTN_SX } from "./dialogStyles";
 import ImageCropDialog from "./ImageCropDialog";
-
-function getVideoEmbedUrl(url: string): string | null {
-  if (!url.trim()) return null;
-  const yt = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&\s]+)/);
-  if (yt) return `https://www.youtube.com/embed/${yt[1]}`;
-  const vi = url.match(/vimeo\.com\/(\d+)/);
-  if (vi) return `https://player.vimeo.com/video/${vi[1]}`;
-  if (/\.(mp4|webm|ogg)(\?.*)?$/i.test(url)) return url;
-  return null;
-}
+import { VIDEO_LINK_HELP, VIDEO_LINK_UNSUPPORTED, extractVideoUrl, getVideoEmbedUrl, isDirectVideoFile } from "../../../lib/video-embed";
 
 type GalleryImage = { id: string; dataUrl: string; original: string };
 
@@ -157,7 +148,9 @@ export default function AddEditStepDialog({
   }
 
   const embedUrl = getVideoEmbedUrl(videoUrl);
-  const isDirectVideo = /\.(mp4|webm|ogg)(\?.*)?$/i.test(videoUrl);
+  const isDirectVideo = isDirectVideoFile(videoUrl);
+  // A link that is not empty but cannot be shown must be fixed or cleared, or the video would silently not appear
+  const videoUnsupported = videoUrl.trim() !== "" && !embedUrl;
 
   return (
     <>
@@ -329,9 +322,12 @@ export default function AddEditStepDialog({
                 <Typography variant="body2" fontWeight={500}>Video</Typography>
                 <TextField
                   label="Video URL"
-                  placeholder="YouTube, Vimeo, or direct .mp4 link (optional)"
+                  placeholder={`${VIDEO_LINK_HELP} (optional)`}
                   value={videoUrl}
-                  onChange={(e) => setVideoUrl(e.target.value)}
+                  // Pasting Canvas Studio's whole <iframe> snippet is fine: only the link inside it is kept
+                  onChange={(e) => setVideoUrl(extractVideoUrl(e.target.value))}
+                  error={videoUnsupported}
+                  helperText={videoUnsupported ? VIDEO_LINK_UNSUPPORTED : "Optional. " + VIDEO_LINK_HELP + "."}
                   fullWidth
                   size="small"
                 />
@@ -372,7 +368,7 @@ export default function AddEditStepDialog({
           <Button
             onClick={handleSave}
             variant="contained"
-            disabled={loading || !title.trim() || (stepType === "sub" && !parentStepId)}
+            disabled={loading || !title.trim() || (stepType === "sub" && !parentStepId) || videoUnsupported}
             sx={PRIMARY_BTN_SX}
           >
             {loading
