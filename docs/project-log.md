@@ -1,0 +1,176 @@
+# project-log
+
+Feature and setup reference for **PATH GraphicDesign**. Written so the project can be replicated from this document. For the dated, item-by-item change history, see `docs/restructure-plan.md`.
+
+## 1. Overview
+
+A guide app for graphic design equipment. Students browse **Machines**, pick a **Workflow**, and follow its **Steps**. Staff manage the content in an admin CMS.
+
+- Stack: Next.js 14 (App Router, TypeScript), React 18, MUI 5, `@hello-pangea/dnd`, Firebase (client 12, admin 13), `sharp`, `qrcode`.
+- Hosting: Firebase App Hosting. Node 20.x for the app, Node 22 for Cloud Functions.
+- Firebase project: `printer-app-531a8` (do not rename). Named Firestore database `path-ci-graphicdesign`. Storage paths use the prefix `path-ci-graphicdesign`.
+- Environments:
+  - Production backend `path-ci-graphicdesign` follows branch `main`.
+  - Staging backend `graphicdesign-staging` follows branch `Staging-GraphicDesign`.
+  - Both use the same database and storage. Content edited in one is visible in the other.
+
+## 2. Naming and hierarchy
+
+Machine (level_1) > Workflow (level_2) > Steps.
+
+- Names are singular ("Machine", "Workflow"). They live in Firestore `settings/hierarchy` (`levels[n].name` and `singularName`). Edit them in the Firebase console.
+- Variable names, routes and UI text all use machine / workflow.
+- Workflows are `type2`: created under a specific machine, each with its own settings. `type1` (search and link an existing item) exists in the code but is not used by this hierarchy.
+
+## 3. Data model
+
+### Firestore
+| Path | Purpose |
+|---|---|
+| `settings/hierarchy` | Level names, types, order |
+| `settings/appSettings` | `features` (copyLink, qrCode, canvasEmbed, fullItemListView), `stepTabs` (names), `stepTabsActive` (on/off) |
+| `settings/homepage` | Home page title and description |
+| `items/{levelId}/items/{itemId}` | name, description, thumbnailUrl, thumbnailAlt, slug, published, createdAt, lastModified, modifiedBy |
+| `links/{parentKey}/children/{childId}` | Parent/child links: childLevelId, published, order |
+| `steps/{ownerId}/items/{stepId}` | title, contentHtml, imageUrls[], imageAlts[], videoUrl, section, stepType, parentStepId, order |
+| `deletedItems` | Soft-delete bin: originalId, type, parentId, name, location, deletedAt, deletedBy, data |
+| `previewTokens` | Preview links (3 hours, one active at a time) |
+| `admins/{uid}` | name, email, staffNumber, role "admin", active, addedAt, lastLogin |
+| `adminRequests` | name, email, staffNumber, status (pending/approved/rejected), requestedAt, reviewedBy, reviewedAt |
+
+Details:
+- Step `section`: `overview`, `steps`, `appendix` or `safety`. Overview steps are stored on the machine. Steps, Appendix and Safety are stored on the workflow.
+- Step `stepType`: `main` or `sub`. A sub-step must share its parent's section. Order is kept per section.
+- `imageAlts[i]`: text, `""` means decorative, `null` means not yet reviewed.
+- Slug is generated from the item name. Slug paths look like `/machine-slug/workflow-slug`.
+- Deleting an item moves it to `deletedItems` (soft delete). It can be restored or permanently deleted.
+
+### Security rules
+- Firestore: all client access denied. Every read and write goes through server routes using the Admin SDK.
+- Storage: public read, no client writes. Uploads are server-side.
+
+## 4. Public app features
+
+- Home page with level cards, then workflow pages. Last location is remembered in `localStorage` (`path_guide_progress_v1`).
+- Tabs: Machine Overview, Steps, Appendix. A tab that is empty or switched off is hidden. Deep link with `?tab=`.
+- Accordions on Overview and Appendix. All sections open when there are three or fewer. Sub-step boxes sit inside. Anchor ids like `overview-1`, `appendix-2-1`. Deep link with `#id`.
+- Steps tab: step cards with a counter ("STEP X OF Y", main steps only). Sub-steps are numbered 1.1, 1.2 and have anchors like `step-2-1`.
+- Previous and next arrows. On accordion tabs they move between sections, on the Steps tab between steps.
+- Sticky title and tab strip. Pinned footer. Back-to-top button (text and arrow at 600px and above, icon only below).
+- Images: gallery and viewer with previous/next and zoom.
+- Video: YouTube, Vimeo, Canvas Studio embed, or a direct file (see section 7).
+- Quick Safety Reminders pop-up. It opens on first visit to a workflow and the button must be scrolled to the end before it can be closed. A red "Quick Safety Reminders" button sits above the first accordion and can reopen it without the scroll gate.
+- 24-hour reset: if the user has been away for more than 24 hours, the Overview and Safety pop-up are shown again as for a first visit. Keys: `path_last_visit_at`, `path_overview_seen_<workflowId>`, `path_safety_seen_<workflowId>`. The timestamp refreshes on activity.
+- Google Analytics events: `select_machine`, `select_workflow`, `view_tab`, `view_step`, `complete_guide`, `admin_login`.
+- Accessibility: checked with axe (0 violations at the last scan). Print hides floating buttons.
+- Footer: copyright year, contact mailto, "Learning & Teaching Innovation · RMIT College of Vocational Education".
+
+## 5. Admin CMS features
+
+### Access
+- Sign in with staff number (e-number, upper-cased). `/api/admin-login` finds an active `admins` doc and returns a custom token. The client signs in with it, then `/api/verify-auth` sets claims and an `adminSession` cookie (httpOnly, sameSite strict, 8 hours). `middleware.ts` sends `/admin` visitors without the cookie to `/login`.
+- The login page has two tabs: Login, and Request access (writes a pending `adminRequests` doc).
+- Client session expires after 8 hours (`SESSION_DURATION_MS`).
+
+### Content
+- Sidebar: View App, Preview current page, Preview from start (preview token link), level lists and full item list, Image Alt Text, Deleted Items, Statistics, sign out.
+- Tables with publish switches. Top-level items use `item.published`, deeper items use the relationship's `published`.
+- Add and edit item dialog with thumbnail crop (JPEG, PNG or GIF, up to 700 KB).
+- Unlink (removes the link only) versus delete (soft delete to the bin).
+- Share tools: copy link, QR code (PNG download), Canvas embed code (iframe).
+- Information dialogs for items and steps.
+- Homepage and level section titles and subtitles are editable.
+
+### Steps editor
+- Four section tabs with inline renaming (pencil, tick, X) and Shown/Hidden switches. Hidden tabs are dimmed. Names up to 40 characters, app-wide.
+- Nested drag and drop for steps and sub-steps.
+- Step dialog: title, rich text, multiple images (drag to reorder, crop), video link, step type and parent.
+- Rich text editor: bold, italic, underline, bullets, numbered list, lettered list (a/b/c), up to three indent levels, links.
+- Main area has no sideways scroll at 700px and above.
+
+### Alt text tool (VAL)
+- Covers thumbnails, step images and sub-step images.
+- Server-side calls to VAL using secret `VAL_API_KEY` (default base URL, model and reasoning effort are in `lib/val-client.ts`).
+- Per-image rows with a Decorative button. When Decorative is on, the alt text box is hidden.
+- Counters for missing alt text and decorative images. Empty saves are blocked. "Reset to last save" restores the stored value.
+- The prompt never returns empty or decorative text on its own. It retries once, and an image that still fails is skipped with a reason.
+
+### Statistics
+- `/api/analytics` uses the GA4 Data API: 30-day views, users, sessions, bounce rate, average duration, top pages and a 14-day series.
+
+## 6. API routes
+
+All admin routes require an active admin.
+
+| Route | Purpose |
+|---|---|
+| `/api/tutorial` GET | Returns state. Published only, unless an admin token or valid preview token is sent |
+| `/api/tutorial` POST | Actions: addItem, updateItem, deleteItem, linkItem, unlinkItem, updateRelationship, addStep, updateStep, deleteStep, reorderStep, reorderMainStep, reorderSubStep, restoreDeletedItem, permanentlyDeleteItem, removeInvalidChildren, updateHomepageSettings, updateLevelSettings, updateAppSettings, applyAltText |
+| `/api/admin-login`, `/api/verify-auth`, `/api/logout` | Sign-in, session cookie, sign-out |
+| `/api/admin-register` | Access request (public) |
+| `/api/admin-list`, `/api/admin-requests`, `/api/admin-approve`, `/api/admin-manage` | Admin management (no screen yet, see section 10) |
+| `/api/preview-token` | Creates a preview link |
+| `/api/alt-text` | Generates alt text through VAL |
+| `/api/analytics` | GA4 statistics |
+
+## 7. Video links (`lib/video-embed.ts`)
+
+Accepted: YouTube (`watch?v=` or `youtu.be`, 11-character id), Vimeo, Canvas Studio embed (`https://*.instructuremedia.com/embed/...`, or a pasted `<iframe>` snippet), and direct `.mp4`, `.webm` or `.ogg` files. An unsupported link blocks Save and shows a message.
+
+## 8. Settings, secrets and environment variables
+
+Set in `apphosting.yaml` (secrets in Secret Manager):
+- Server: `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` (secret), `FIREBASE_STORAGE_BUCKET`, `FIREBASE_DATABASE_ID`, `FIREBASE_ADMIN_DATABASE_ID`, `STORAGE_PATH_PREFIX`.
+- Client: `NEXT_PUBLIC_FIREBASE_*` (api key, auth domain, project id, storage bucket, messaging sender id, app id), `NEXT_PUBLIC_GA_MEASUREMENT_ID`.
+- Analytics: `GA_PROPERTY_ID`, `ANALYTICS_CLIENT_EMAIL`, `ANALYTICS_PRIVATE_KEY` (secret).
+- VAL: `VAL_API_KEY` (secret, runtime).
+
+## 9. Cloud Functions and scripts
+
+Functions (codebase `path-ci-graphicdesign`, Node 22):
+- `graphicDesignCleanupOrphanedImages`: daily 00:00 Melbourne. Kept as a compatibility export. Automatic deletion is disabled.
+- `graphicDesignAuditOrphanedImages`: weekly, Sunday 02:00. Read-only audit.
+
+Scripts:
+- `npm run seed-content`: safe by default. Creates missing settings and fills missing fields only. `--dry-run` changes nothing. `--force --confirm=<database id>` overwrites `settings/hierarchy` and `settings/appSettings`. It refuses `(default)` or a missing `FIREBASE_DATABASE_ID`, and never touches steps, items, links, admins or images.
+- `npm run seed-admins`: reads an untracked `scripts/admins.json`.
+- Pushing never runs a seed. App Hosting only runs `npm run build` and `npm run start`.
+
+## 10. Replication checklist
+
+1. Create or choose a Firebase project. Create a named Firestore database and enable Storage and Authentication.
+2. Deploy `firestore.rules` and `storage.rules` (client access denied, public read).
+3. Create a service account. Add the env vars and secrets from section 8.
+4. Run `npm ci`, then `npm run seed-content -- --dry-run`, then `npm run seed-content`.
+5. Add the first admin with `npm run seed-admins`.
+6. Create App Hosting backends for production (`main`) and staging (`Staging-GraphicDesign`).
+7. Deploy Cloud Functions.
+8. Edit `settings/hierarchy` names in the console if different naming is wanted.
+9. Add the VAL secret and Analytics credentials if those features are needed.
+
+## 11. Known limits
+
+- Staging and production share one database. Two people editing the same item: last save wins, with no merge or rollback. Soft delete is the only undo.
+- A separate staging database has not been decided.
+- Production backend rollout and the `VAL_API_KEY` secret must be confirmed in the Firebase console.
+- Live level names (and `stepTabs.overview` if custom) must be edited in the console. Seeding does not overwrite them.
+- Old "Paper Type" items under `items/level_2` are removed by hand, one at a time.
+- Real VAL and Canvas player behaviour could not be tested from the build environment.
+
+## 12. Notes and future work
+
+### Admin management (noted, not built)
+The server routes `/api/admin-list`, `/api/admin-requests`, `/api/admin-approve` and `/api/admin-manage` (addDirect, deactivate, reactivate; an admin cannot deactivate themself) exist, but there is no screen. Proposed screen:
+- Pending requests with Approve and Reject.
+- Admins list with status and last login.
+- On/off switch per admin, not available for yourself.
+- Visible to every active admin, since there is only one role.
+
+Until then, approve by hand in the Firebase console: create `admins/{uid}` for the person (name, email, staffNumber, role "admin", active true) and mark the request approved. A request marked approved in `adminRequests` does not by itself grant access.
+
+### Backporting
+Bringing this work to the other PATH apps, especially PATH-Template, is parked until GraphicDesign is settled.
+
+### Related documents
+- `docs/restructure-plan.md`: plan, phases and item-by-item progress.
+- `CLAUDE.md`: git and content-import rules.
