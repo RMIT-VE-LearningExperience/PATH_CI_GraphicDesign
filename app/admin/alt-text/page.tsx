@@ -143,18 +143,16 @@ export default function AltTextPage() {
   const [missingOnly, setMissingOnly] = useState(false);
   const [generating, setGenerating] = useState<{ done: number; total: number } | null>(null);
   const [applying, setApplying] = useState(false);
-  // Each admin supplies their own VAL key; kept in this browser only and
-  // sent per-request — the server never stores it
-  const [valApiKey, setValApiKey] = useState("");
+  const [toast, setToast] = useState<{ message: string; severity: "success" | "error" | "warning" } | null>(null);
 
   useEffect(() => {
     try {
-      setValApiKey(window.localStorage.getItem("valApiKey") ?? "");
+      // Remove personal keys saved by earlier versions of this page.
+      window.localStorage.removeItem("valApiKey");
     } catch {
-      // Private browsing: no remembered key
+      // Browser storage may be disabled.
     }
   }, []);
-  const [toast, setToast] = useState<{ message: string; severity: "success" | "error" | "warning" } | null>(null);
 
   const getAuthToken = useCallback(async (): Promise<string> => {
     try {
@@ -209,16 +207,6 @@ export default function AltTextPage() {
   const decorativeCount = rows.filter((r) => r.currentAlt === "").length;
   const allVisibleSelected =
     visibleRows.length > 0 && visibleRows.every((row) => selected.has(row.key));
-
-  function updateValApiKey(value: string) {
-    setValApiKey(value);
-    try {
-      if (value) window.localStorage.setItem("valApiKey", value);
-      else window.localStorage.removeItem("valApiKey");
-    } catch {
-      // Private browsing: key still works for this visit, just not remembered
-    }
-  }
 
   function updateRow(key: string, patch: Partial<Row>) {
     setRows((prev) => prev.map((row) => (row.key === key ? { ...row, ...patch } : row)));
@@ -280,7 +268,6 @@ export default function AltTextPage() {
             headers: {
               "Content-Type": "application/json",
               Authorization: `Bearer ${token}`,
-              ...(valApiKey.trim() ? { "X-VAL-API-Key": valApiKey.trim() } : {}),
             },
             body: JSON.stringify({ ids: batch }),
           });
@@ -334,7 +321,7 @@ export default function AltTextPage() {
         setGenerating(null);
       }
     },
-    [rows, generating, getAuthToken, valApiKey],
+    [rows, generating, getAuthToken],
   );
 
   // ── Apply ─────────────────────────────────────────────────────────────
@@ -411,29 +398,6 @@ export default function AltTextPage() {
             Bulk review with RMIT VAL · edit and apply alt tags across all content images
           </Typography>
         </Box>
-        <Tooltip title="Your personal VAL API key — used only for your requests, remembered in this browser only">
-          <TextField
-            size="small"
-            type="password"
-            label="VAL API key"
-            value={valApiKey}
-            onChange={(e) => updateValApiKey(e.target.value)}
-            autoComplete="off"
-            sx={{
-              width: 190,
-              "& .MuiInputBase-input": { color: "#E5E1D7" },
-              "& .MuiOutlinedInput-root": {
-                "& fieldset": { borderColor: "rgba(255,255,255,0.3)" },
-                "&:hover fieldset": { borderColor: "rgba(255,255,255,0.45)" },
-                "&.Mui-focused fieldset": { borderColor: TEAL },
-              },
-              "& .MuiInputLabel-root": {
-                color: "rgba(255,255,255,0.6)",
-                "&.Mui-focused": { color: TEAL },
-              },
-            }}
-          />
-        </Tooltip>
         <Button
           variant="outlined"
           startIcon={generating ? <CircularProgress size={16} sx={{ color: "inherit" }} /> : <AutoAwesomeIcon />}

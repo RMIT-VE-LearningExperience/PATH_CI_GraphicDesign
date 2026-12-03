@@ -45,11 +45,6 @@ export type AltTextReviewFilters = {
   limit?: number;
 };
 
-export type AltTextReviewOptions = {
-  // Per-request VAL key supplied by the caller; falls back to VAL_API_KEY env
-  apiKey?: string;
-};
-
 type ReviewTarget = Omit<AltTextProposal, "proposedAlt" | "needsAttention"> & {
   context: string;
 };
@@ -191,10 +186,7 @@ function collectTargets(state: TutorialState, filters: AltTextReviewFilters): Re
 
 // ============= REVIEW =============
 
-async function proposeAltText(
-  target: ReviewTarget,
-  options: AltTextReviewOptions,
-): Promise<AltTextProposal> {
+async function proposeAltText(target: ReviewTarget): Promise<AltTextProposal> {
   const imageDataUrl = await fetchImageAsDataUrl(target.imageUrl);
 
   const ask = async (extraInstruction = ""): Promise<{ proposedAlt?: unknown; needsAttention?: unknown }> => {
@@ -210,7 +202,6 @@ async function proposeAltText(
     ];
     const raw = await valChatCompletion(messages, {
       jsonSchema: RESPONSE_SCHEMA,
-      apiKey: options.apiKey,
     });
     return JSON.parse(raw) as { proposedAlt?: unknown; needsAttention?: unknown };
   };
@@ -245,7 +236,6 @@ const CONCURRENCY = 3;
 
 export async function reviewContentImages(
   filters: AltTextReviewFilters = {},
-  options: AltTextReviewOptions = {},
 ): Promise<AltTextReviewResult> {
   const state = await getTutorialState(false);
   const targets = collectTargets(state, filters);
@@ -259,7 +249,7 @@ export async function reviewContentImages(
       while (next < targets.length) {
         const target = targets[next++];
         try {
-          proposals.push(await proposeAltText(target, options));
+          proposals.push(await proposeAltText(target));
         } catch (error) {
           skipped.push({
             key: target.key,

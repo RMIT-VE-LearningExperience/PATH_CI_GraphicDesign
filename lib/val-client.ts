@@ -29,15 +29,11 @@ export function getValModel(): string {
 
 export async function valChatCompletion(
   messages: ValMessage[],
-  options?: { jsonSchema?: ValJsonSchema; model?: string; apiKey?: string },
+  options?: { jsonSchema?: ValJsonSchema; model?: string },
 ): Promise<string> {
-  // A per-request key (entered by the admin in the GUI) takes precedence
-  // over the server-configured one; neither is ever persisted server-side.
-  const apiKey = options?.apiKey || process.env.VAL_API_KEY;
+  const apiKey = process.env.VAL_API_KEY?.trim();
   if (!apiKey) {
-    throw new Error(
-      "No VAL API key available — enter your key in the alt-text page or set VAL_API_KEY",
-    );
+    throw new Error("VAL_API_KEY is missing from the server configuration.");
   }
 
   const model = options?.model || VAL_MODEL;
@@ -62,8 +58,7 @@ export async function valChatCompletion(
   });
 
   if (!response.ok) {
-    const detail = (await response.text()).slice(0, 300);
-    throw new Error(`VAL request failed (${response.status}): ${detail}`);
+    throw new Error(`VAL request failed (HTTP ${response.status}).`);
   }
 
   const data = (await response.json()) as {
