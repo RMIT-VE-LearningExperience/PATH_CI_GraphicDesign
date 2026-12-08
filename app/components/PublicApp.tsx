@@ -651,6 +651,12 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
       : defaultTab;
 
   function selectTab(tab: StepSection) {
+    if (tab !== activeTab) {
+      // A new tab is a new page of the guide: start at its top (instantly) instead of keeping the scroll
+      // position from the previous tab, which would land the reader part-way down the list (e.g. at step 4)
+      setActiveStepIndex(0);
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }
     setTabChoice({ itemId: workflowId, tab });
     // Keep the address linkable to this tab without adding history entries
     const url = new URL(window.location.href);
