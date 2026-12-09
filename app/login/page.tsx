@@ -48,7 +48,7 @@ export default function LoginPage() {
         body: JSON.stringify({ staffNumber: staffNumber.trim() }),
       });
 
-      const data = await response.json() as { customToken?: string; role?: string; error?: string };
+      const data = await response.json() as { customToken?: string; role?: string; name?: string | null; error?: string };
 
       if (!response.ok) {
         setLoginError(data.error || "Login failed");
@@ -76,6 +76,8 @@ export default function LoginPage() {
       const verifyData = await verifyResponse.json() as { role?: string };
       window.localStorage.setItem("adminRole", verifyData.role || "admin");
       window.localStorage.setItem("adminLoginTime", Date.now().toString());
+      if (data.name) window.localStorage.setItem("adminName", data.name);
+      else window.localStorage.removeItem("adminName");
 
       trackEvent("admin_login", { role: verifyData.role ?? "admin" });
       window.location.href = "/admin";

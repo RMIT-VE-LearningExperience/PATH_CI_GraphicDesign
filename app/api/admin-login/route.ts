@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
       // Non-critical
     }
 
-    return NextResponse.json({ customToken, role, email: adminData.email }, { status: 200 });
+    return NextResponse.json({ customToken, role, email: adminData.email, name: adminData.name ?? null }, { status: 200 });
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : "Unknown error";
     console.error("Admin login error:", errorMessage);

@@ -214,7 +214,7 @@ function SectionSettings({
 // ── Main component ────────────────────────────────────────────────────
 
 export default function AdminDashboard() {
-  const { user, loading: authLoading, signOut } = useAuth();
+  const { user, adminName, loading: authLoading, signOut } = useAuth();
   const router = useRouter();
 
   const [state, setState] = useState<TutorialState | null>(null);
@@ -1826,6 +1826,7 @@ export default function AdminDashboard() {
         onLevel1ItemMenu={(item, anchorEl) =>
           setMenuTarget({ anchorEl, type: "item", id: item.id, extra: activeLevels[0]!.id, item })
         }
+        adminName={adminName}
       />
 
       <Box
