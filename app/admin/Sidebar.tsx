@@ -370,10 +370,10 @@ export default function Sidebar({
           {adminName && (
             <Typography
               variant="body2"
-              title={`admin: ${adminName}`}
+              title={adminName}
               sx={{ color: MUTED, fontSize: "0.85rem", mt: 0.25, pl: "30px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
             >
-              admin: {adminName}
+              {adminName}
             </Typography>
           )}
         </Box>
