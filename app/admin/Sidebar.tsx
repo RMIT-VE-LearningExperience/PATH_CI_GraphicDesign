@@ -56,6 +56,7 @@ type Props = {
   level1Items: Item[];
   onNavigateLevel1: (item: Item) => void;
   onLevel1ItemMenu: (item: Item, anchorEl: HTMLElement) => void;
+  adminName?: string | null;
 };
 
 const BG = "#45443F";
@@ -102,6 +103,7 @@ export default function Sidebar({
   level1Items,
   onNavigateLevel1,
   onLevel1ItemMenu,
+  adminName,
 }: Props) {
   const atHome = navStack.length === 0 && !showDeleted && globalListLevelId === null;
 
@@ -350,19 +352,30 @@ export default function Sidebar({
     >
       {/* Header row */}
       <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 3 }}>
-        <Box
-          component="button"
-          onClick={onGoHome}
-          sx={{
-            display: "flex", alignItems: "center", gap: 0.75,
-            background: "none", border: "none", cursor: "pointer",
-            color: TEXT, fontWeight: 600, fontSize: "1.1rem",
-            textAlign: "left", p: 0, flex: 1,
-            "&:hover": { color: ACCENT },
-          }}
-        >
-          <HomeIcon sx={{ fontSize: 22 }} />
-          Dashboard
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Box
+            component="button"
+            onClick={onGoHome}
+            sx={{
+              display: "flex", alignItems: "center", gap: 0.75,
+              background: "none", border: "none", cursor: "pointer",
+              color: TEXT, fontWeight: 600, fontSize: "1.1rem",
+              textAlign: "left", p: 0, width: "100%",
+              "&:hover": { color: ACCENT },
+            }}
+          >
+            <HomeIcon sx={{ fontSize: 22 }} />
+            Dashboard
+          </Box>
+          {adminName && (
+            <Typography
+              variant="body2"
+              title={`admin: ${adminName}`}
+              sx={{ color: MUTED, fontSize: "0.85rem", mt: 0.25, pl: "30px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+            >
+              admin: {adminName}
+            </Typography>
+          )}
         </Box>
         <Tooltip title="Collapse sidebar">
           <IconButton

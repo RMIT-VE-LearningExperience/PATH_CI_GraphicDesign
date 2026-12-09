@@ -16,6 +16,7 @@ interface User {
 interface AuthContextType {
   user: User | null;
   role: string | null;
+  adminName: string | null;
   loading: boolean;
   signOut: () => Promise<void>;
 }
@@ -23,6 +24,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType>({
   user: null,
   role: null,
+  adminName: null,
   loading: true,
   signOut: async () => {},
 });
@@ -30,6 +32,7 @@ const AuthContext = createContext<AuthContextType>({
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [role, setRole] = useState<string | null>(null);
+  const [adminName, setAdminName] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
 
@@ -47,9 +50,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // Get role from localStorage (set during login)
           const storedRole = window.localStorage.getItem("adminRole");
           setRole(storedRole || null);
+          setAdminName(window.localStorage.getItem("adminName") || null);
         } else {
           setUser(null);
           setRole(null);
+          setAdminName(null);
         }
         setLoading(false);
       });
@@ -63,6 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const clearSession = useCallback(() => {
     window.localStorage.removeItem("adminRole");
+    window.localStorage.removeItem("adminName");
     window.localStorage.removeItem("adminLoginTime");
   }, []);
 
@@ -106,6 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         user,
         role,
+        adminName,
         loading,
         signOut: handleSignOut,
       }}
