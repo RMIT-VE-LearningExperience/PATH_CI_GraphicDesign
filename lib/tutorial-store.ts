@@ -374,6 +374,18 @@ export async function getTutorialState(publishedOnly = false): Promise<TutorialS
     }
   }
 
+  // Public view: below the first level an item is only live through an active link from its parent.
+  // Drop the rest, so a deactivated entry (and its steps) is never sent to visitors.
+  if (publishedOnly) {
+    for (let li = 1; li < activeLevels.length; li++) {
+      const liveIds = new Set<string>();
+      for (const rels of Object.values(relationships[activeLevels[li - 1].id] ?? {})) {
+        for (const rel of rels) liveIds.add(rel.childItemId);
+      }
+      items[activeLevels[li].id] = (items[activeLevels[li].id] ?? []).filter((i) => liveIds.has(i.id));
+    }
+  }
+
   // Load steps for the last-level items (steps, appendix, safety) and the
   // first-level items (the overview shown on every workflow beneath them).
   // With a single level these are the same items.

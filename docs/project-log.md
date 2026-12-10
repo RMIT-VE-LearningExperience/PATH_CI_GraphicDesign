@@ -51,6 +51,7 @@ Details:
 
 ## 4. Public app features
 
+- Deactivated entries are not public. The server does not send them (or their steps) to visitors, and a direct address or saved location for one shows "not found". A workflow's state is per link: it can be active under one machine and deactivated under another.
 - Home page with level cards, then workflow pages. Last location is remembered in `localStorage` (`path_guide_progress_v1`).
 - Tabs: Machine Overview, Steps, Appendix. A tab that is empty or switched off is hidden. Deep link with `?tab=`.
 - Accordions on Overview and Appendix. All sections open when there are three or fewer. Sub-step boxes sit inside. Anchor ids like `overview-1`, `appendix-2-1`. Deep link with `#id`.
@@ -73,11 +74,11 @@ Details:
 - Client session expires after 8 hours (`SESSION_DURATION_MS`).
 
 ### Content
-- Sidebar: View App, Preview current page, Preview from start (preview token link), level lists and full item list, Image Alt Text, Deleted Items, Statistics, sign out.
+- Sidebar: View App (the live app, shows only active entries), Preview current page (preview link that also shows deactivated entries), level lists and full item list, Image Alt Text, Deleted Items, Statistics, sign out.
 - Tables with publish switches. Top-level items use `item.published`, deeper items use the relationship's `published`.
 - Add and edit item dialog with thumbnail crop (JPEG, PNG or GIF, up to 700 KB).
 - Unlink (removes the link only) versus delete (soft delete to the bin).
-- Share tools: copy link, QR code (PNG download), Canvas embed code (iframe).
+- Share tools: copy link, QR code (PNG download), Canvas embed code (iframe). They are greyed out (tooltip "Activate this entry to share its link") while the entry is deactivated.
 - Information dialogs for items and steps.
 - Homepage and level section titles and subtitles are editable.
 

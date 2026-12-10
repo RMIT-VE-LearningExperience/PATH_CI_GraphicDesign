@@ -905,24 +905,30 @@ export default function AdminDashboard() {
               <MoreVertIcon fontSize="small" />
             </IconButton>
             {showShareTools && features.copyLink && (
-              <Tooltip title="Copy link">
-                <IconButton size="small" aria-label={`Copy link for ${item.name}`} onClick={(e) => { e.stopPropagation(); setCopyLinkTarget({ itemName: item.name, url: itemUrl }); }}>
-                  <ContentCopyIcon fontSize="small" />
-                </IconButton>
+              <Tooltip title={published ? "Copy link" : "Activate this entry to share its link"}>
+                <span>
+                  <IconButton size="small" disabled={!published} aria-label={`Copy link for ${item.name}`} onClick={(e) => { e.stopPropagation(); setCopyLinkTarget({ itemName: item.name, url: itemUrl }); }}>
+                    <ContentCopyIcon fontSize="small" />
+                  </IconButton>
+                </span>
               </Tooltip>
             )}
             {showShareTools && features.qrCode && (
-              <Tooltip title="Download QR code">
-                <IconButton size="small" aria-label={`Download QR code for ${item.name}`} onClick={(e) => { e.stopPropagation(); setQrTarget({ itemName: item.name, url: itemUrl }); }}>
-                  <QrCodeIcon fontSize="small" />
-                </IconButton>
+              <Tooltip title={published ? "Download QR code" : "Activate this entry to share its link"}>
+                <span>
+                  <IconButton size="small" disabled={!published} aria-label={`Download QR code for ${item.name}`} onClick={(e) => { e.stopPropagation(); setQrTarget({ itemName: item.name, url: itemUrl }); }}>
+                    <QrCodeIcon fontSize="small" />
+                  </IconButton>
+                </span>
               </Tooltip>
             )}
             {showShareTools && features.canvasEmbed && (
-              <Tooltip title="Embed in Canvas LMS">
-                <IconButton size="small" aria-label={`Embed ${item.name} in Canvas LMS`} onClick={(e) => { e.stopPropagation(); setEmbedTarget({ itemName: item.name, url: itemUrl }); }}>
-                  <SettingsEthernetIcon fontSize="small" />
-                </IconButton>
+              <Tooltip title={published ? "Embed in Canvas LMS" : "Activate this entry to share its link"}>
+                <span>
+                  <IconButton size="small" disabled={!published} aria-label={`Embed ${item.name} in Canvas LMS`} onClick={(e) => { e.stopPropagation(); setEmbedTarget({ itemName: item.name, url: itemUrl }); }}>
+                    <SettingsEthernetIcon fontSize="small" />
+                  </IconButton>
+                </span>
               </Tooltip>
             )}
           </Stack>

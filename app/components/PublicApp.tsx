@@ -483,6 +483,19 @@ function resolvePathFromIds(selections: NavEntry[], st: TutorialState): string {
   return "/" + parts.join("/");
 }
 
+// True when every entry in the path is reachable through its parent's link in the data we hold.
+// In the public view that data only has active links, so a deactivated entry reads as not found.
+function pathIsLive(stack: NavEntry[], st: TutorialState, levelIds: string[]): boolean {
+  for (let i = 0; i < stack.length; i++) {
+    if (!(st.items[stack[i].levelId] ?? []).some((it) => it.id === stack[i].itemId)) return false;
+    if (i === 0) continue;
+    const relKey = i >= 2 ? `${stack[i - 2].itemId}:${stack[i - 1].itemId}` : stack[0].itemId;
+    const rels = st.relationships[levelIds[i - 1]]?.[relKey] ?? [];
+    if (!rels.some((r) => r.childItemId === stack[i].itemId)) return false;
+  }
+  return true;
+}
+
 // ── Main component ─────────────────────────────────────────────────────
 
 export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) {
@@ -1126,6 +1139,7 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
             if (!item) { setNotFound(true); return; }
             resolved.push({ levelId: levels[i].id, itemId: item.id });
           }
+          if (!pathIsLive(resolved, newState, levels.map((l) => l.id))) { setNotFound(true); return; }
           setSelectionStack(resolved);
           return;
         }
@@ -1140,7 +1154,7 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
             if (!matched) break;
             selections.push({ levelId: levels[i].id, itemId: matched.id });
           }
-          if (selections.length > 0) {
+          if (selections.length > 0 && pathIsLive(selections, newState, levels.map((l) => l.id))) {
             setSelectionStack(selections);
             window.history.replaceState({}, "", resolvePathFromIds(selections, newState));
           }
@@ -1162,7 +1176,7 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
               const valid = parsed.selections.every((entry, i) => {
                 const level = levels[i];
                 return level && (newState.items[level.id] ?? []).some((item) => item.id === entry.itemId);
-              });
+              }) && pathIsLive(parsed.selections, newState, levels.map((l) => l.id));
               if (valid) {
                 setSelectionStack(parsed.selections);
                 window.history.replaceState(
@@ -1209,6 +1223,7 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
         if (!item) { setSelectionStack([]); return; }
         resolved.push({ levelId: levels[i].id, itemId: item.id });
       }
+      if (!pathIsLive(resolved, state!, levels.map((l) => l.id))) { setSelectionStack([]); return; }
       setSelectionStack(resolved);
       setActiveStepIndex(0);
       window.scrollTo({ top: 0 });

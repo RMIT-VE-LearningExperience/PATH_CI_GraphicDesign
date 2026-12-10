@@ -202,10 +202,10 @@ export default function Sidebar({
           </Tooltip>
 
           {/* VIEW APP */}
-          <Tooltip title="Preview from Start" placement="right">
+          <Tooltip title="View App" placement="right">
             <IconButton
               onClick={() => window.open("/?home=1", "_blank")}
-              aria-label="Preview from start (opens in a new tab)"
+              aria-label="View app (opens in a new tab)"
               sx={{ width: 50, height: 50, borderRadius: 1, color: MUTED, "&:hover": { bgcolor: HOVER_BG } }}
             >
               <VisibilityIcon sx={{ fontSize: 24 }} />
