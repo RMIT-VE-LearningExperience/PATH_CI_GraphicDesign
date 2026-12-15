@@ -245,6 +245,8 @@ export default function AdminDashboard() {
     defaultParentStepId?: string | null;
   } | null>(null);
   const [stepTab, setStepTab] = useState<StepSection>("steps");
+  // A machine's overview (Machine Overview + Quick Safety Reminders) is edited on its own screen, opened from the machine's page
+  const [overviewOpen, setOverviewOpen] = useState(false);
   // Edit mode for the tab names: one pencil switches every tab into a text field
   const [editingTabs, setEditingTabs] = useState(false);
   const [tabDrafts, setTabDrafts] = useState<Record<StepSection, string>>(DEFAULT_STEP_TAB_LABELS);
@@ -317,6 +319,9 @@ export default function AdminDashboard() {
   );
 
   const atSteps = navStack.length === activeLevels.length && activeLevels.length > 0;
+  const atOverview = overviewOpen && navStack.length === 1 && activeLevels.length > 1 && !globalListLevelId && !showDeleted;
+  // The tabs edited on this screen: a machine's overview has Overview and Safety, a workflow has Steps and Appendix
+  const editorSections: StepSection[] = atOverview ? ["overview", "safety"] : ["steps", "appendix"];
   const currentLevel: Level | undefined = atSteps ? undefined : activeLevels[navStack.length];
   const parentEntry = navStack.length > 0 ? navStack[navStack.length - 1] : null;
   const parentLevel: Level | undefined =
@@ -360,10 +365,10 @@ export default function AdminDashboard() {
   const tabLabels = state?.appSettings.stepTabs ?? DEFAULT_STEP_TAB_LABELS;
   const tabActive = state?.appSettings.stepTabsActive ?? DEFAULT_STEP_TAB_ACTIVE;
 
-  // The overview is written once per machine (the first-level item); every other
-  // tab belongs to the workflow being edited. With a single level they are the same.
+  // Overview and safety are written once per machine (the first-level item); Steps and Appendix
+  // belong to the workflow being edited. With a single level they are the same.
   function stepOwnerId(section: StepSection): string {
-    return (section === "overview" ? navStack[0]?.itemId : parentEntry?.itemId) ?? "";
+    return ((section === "overview" || section === "safety") ? navStack[0]?.itemId : parentEntry?.itemId) ?? "";
   }
 
   function stepsFor(section: StepSection): Step[] {
@@ -371,13 +376,15 @@ export default function AdminDashboard() {
   }
 
   const currentSteps = useMemo((): Step[] => {
-    if (!state || !atSteps || !parentEntry) return [];
-    const ownerId = stepTab === "overview" ? navStack[0]?.itemId : parentEntry.itemId;
-    return (state.steps[ownerId ?? ""] ?? []).filter((step) => step.section === stepTab);
-  }, [state, atSteps, parentEntry, navStack, stepTab]);
+    if (!state || !(atSteps || atOverview) || !parentEntry) return [];
+    return (state.steps[stepOwnerId(stepTab)] ?? []).filter((step) => step.section === stepTab);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, atSteps, atOverview, parentEntry, navStack, stepTab]);
 
-  // Each workflow opens on its Steps tab
-  useEffect(() => { setStepTab("steps"); }, [parentEntry?.itemId]);
+  // Each workflow opens on its Steps tab, and a machine's overview on its Overview tab
+  useEffect(() => { setStepTab(atOverview ? "overview" : "steps"); }, [parentEntry?.itemId, atOverview]);
+  // Going anywhere else (breadcrumbs, sidebar, another machine) leaves the overview screen
+  useEffect(() => { setOverviewOpen(false); }, [navStack, globalListLevelId, showDeleted]);
 
   const stepGroups = useMemo(() => groupSteps(currentSteps), [currentSteps]);
 
@@ -695,16 +702,16 @@ export default function AdminDashboard() {
 
   function handleStepTabKeyDown(e: React.KeyboardEvent) {
     if (!(e.target as HTMLElement).matches("[role=tab]")) return;
-    const index = STEP_SECTIONS.indexOf(stepTab);
+    const index = editorSections.indexOf(stepTab);
     let next = -1;
-    if (e.key === "ArrowRight") next = (index + 1) % STEP_SECTIONS.length;
-    else if (e.key === "ArrowLeft") next = (index - 1 + STEP_SECTIONS.length) % STEP_SECTIONS.length;
+    if (e.key === "ArrowRight") next = (index + 1) % editorSections.length;
+    else if (e.key === "ArrowLeft") next = (index - 1 + editorSections.length) % editorSections.length;
     else if (e.key === "Home") next = 0;
-    else if (e.key === "End") next = STEP_SECTIONS.length - 1;
+    else if (e.key === "End") next = editorSections.length - 1;
     if (next < 0) return;
     e.preventDefault();
-    setStepTab(STEP_SECTIONS[next]);
-    document.getElementById(`step-tab-${STEP_SECTIONS[next]}`)?.focus();
+    setStepTab(editorSections[next]);
+    document.getElementById(`step-tab-${editorSections[next]}`)?.focus();
   }
 
   async function handleDragEnd(result: DropResult) {
@@ -796,6 +803,7 @@ export default function AdminDashboard() {
         navStack.forEach((entry, i) => {
           url.searchParams.set(`l${i + 1}`, entry.itemId);
         });
+        if (atOverview) url.searchParams.set("overview", "1");
         window.open(url.toString(), "_blank");
       } else {
         showAlert("Could not create preview token", "error");
@@ -819,6 +827,8 @@ export default function AdminDashboard() {
       pathParts.push(slug ?? entry.itemId);
     });
     pathParts.push(item.slug ?? item.id);
+    // A machine's link opens its overview first (the app goes straight to its workflows when it has none)
+    if (levelIndex === 0 && activeLevels.length > 1) pathParts.push("overview");
     const itemUrl = `${window.location.origin}/${pathParts.join("/")}`;
     const showShareTools = !opts.isGlobalList && (features.copyLink || features.qrCode || features.canvasEmbed);
 
@@ -1040,6 +1050,53 @@ export default function AdminDashboard() {
     );
   }
 
+  // A separate one-row table on a machine's page: the machine's overview and safety reminders, shown before its workflows
+  function renderOverviewTable() {
+    const machine = navStack[0];
+    const owned = state?.steps[machine?.itemId ?? ""] ?? [];
+    const count = (section: StepSection) => owned.filter((x) => x.section === section && x.stepType === "main").length;
+    const headCell = { fontWeight: 700, color: "#45443F", fontSize: "0.95rem", padding: "16px" } as const;
+    return (
+      <Box sx={{ mb: 4 }}>
+        <Typography variant="h5" component="h2" sx={{ color: "#45443F", fontWeight: 700, mb: 2 }}>
+          {tabLabels.overview}
+        </Typography>
+        <TableContainer component={Paper} elevation={2} sx={{ borderRadius: 1, overflow: "hidden" }}>
+          <Table aria-label={`${machine.itemName} overview`}>
+            <TableHead>
+              <TableRow sx={{ bgcolor: "#f2f2f2", borderBottom: "2px solid #E5E1D7" }}>
+                <TableCell sx={headCell}>{activeLevels[0]?.singularName ?? "Machine"} overview</TableCell>
+                <TableCell sx={headCell}>Content</TableCell>
+                <TableCell align="center" sx={{ ...headCell, width: 140 }}><Box component="span" sx={visuallyHiddenSx}>Actions</Box></TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              <TableRow hover sx={{ cursor: "pointer" }} onClick={() => setOverviewOpen(true)}>
+                <TableCell sx={{ padding: "12px 16px", fontWeight: 600 }}>{machine.itemName} overview</TableCell>
+                <TableCell sx={{ padding: "12px 16px" }}>
+                  <Typography variant="body2" color="text.secondary">
+                    {tabLabels.overview}: {count("overview")} · {tabLabels.safety}: {count("safety")}
+                  </Typography>
+                </TableCell>
+                <TableCell align="center" sx={{ padding: "12px 16px" }}>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    aria-label={`Open ${machine.itemName} overview`}
+                    onClick={(e) => { e.stopPropagation(); setOverviewOpen(true); }}
+                    sx={{ textTransform: "none", fontWeight: 600, color: "#000054", borderColor: "#000054" }}
+                  >
+                    Open
+                  </Button>
+                </TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
+        </TableContainer>
+      </Box>
+    );
+  }
+
   function renderCurrentLevelView() {
     if (!state || !currentLevel) return null;
     const isLevel1 = navStack.length === 0;
@@ -1061,6 +1118,7 @@ export default function AdminDashboard() {
 
     return (
       <Box>
+        {navStack.length === 1 && activeLevels.length > 1 && renderOverviewTable()}
         <SectionSettings
           level={currentLevel}
           onSave={handleSaveHeading}
@@ -1193,7 +1251,7 @@ export default function AdminDashboard() {
     return (
       <Box>
         <Typography variant="h5" component="h2" sx={{ color: "#45443F", fontWeight: 700, mb: 2 }}>
-          Steps: {parentEntry.itemName}
+          {atOverview ? `${parentEntry.itemName} overview` : `Steps: ${parentEntry.itemName}`}
         </Typography>
 
         {/* Tabs. The pencil at the far right switches every tab into edit mode; the tick and X appear beside it. */}
@@ -1204,7 +1262,7 @@ export default function AdminDashboard() {
               aria-label="Rename the tabs"
               sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, py: 0.75, minWidth: 0, flex: 1 }}
             >
-              {STEP_SECTIONS.map((section, i) => (
+              {editorSections.map((section, i) => (
                 <Box key={section} sx={{ flex: { xs: "1 1 100%", sm: "1 1 150px" }, minWidth: 0, maxWidth: { sm: 260 } }}>
                   <TextField
                     size="small"
@@ -1236,7 +1294,7 @@ export default function AdminDashboard() {
             </Box>
           ) : (
             <Box role="tablist" aria-label="Sections of this workflow" onKeyDown={handleStepTabKeyDown} sx={{ display: "flex", flexWrap: "wrap", minWidth: 0 }}>
-              {STEP_SECTIONS.map((section) => {
+              {editorSections.map((section) => {
                 const selected = stepTab === section;
                 return (
                   <ButtonBase
@@ -1879,6 +1937,9 @@ export default function AdminDashboard() {
                 {entry.itemName.toUpperCase()}
               </Link>
             ))}
+            {atOverview && (
+              <Typography variant="body2" sx={{ color: "#000054", fontWeight: 500 }}>OVERVIEW</Typography>
+            )}
             {showDeleted && (
               <Typography variant="body2" sx={{ color: "#000054", fontWeight: 500 }}>DELETED ITEMS</Typography>
             )}
@@ -1909,7 +1970,9 @@ export default function AdminDashboard() {
             ? "Deleted items"
             : globalListLevelId
               ? `${activeLevels.find((l) => l.id === globalListLevelId)?.name ?? "Management"} list`
-              : atSteps && parentEntry
+              : atOverview && parentEntry
+                ? `${parentEntry.itemName} overview`
+                : atSteps && parentEntry
                 ? `Steps: ${parentEntry.itemName}`
                 : (currentLevel?.name ?? "Dashboard")}
         </Typography>
@@ -1917,8 +1980,8 @@ export default function AdminDashboard() {
         {/* Main views */}
         {showDeleted && renderDeletedView()}
         {!showDeleted && globalListLevelId && renderGlobalListView()}
-        {!showDeleted && !globalListLevelId && atSteps && renderStepsView()}
-        {!showDeleted && !globalListLevelId && !atSteps && renderCurrentLevelView()}
+        {!showDeleted && !globalListLevelId && (atSteps || atOverview) && renderStepsView()}
+        {!showDeleted && !globalListLevelId && !atSteps && !atOverview && renderCurrentLevelView()}
       </Box>
 
       {/* ── Dialogs ── */}

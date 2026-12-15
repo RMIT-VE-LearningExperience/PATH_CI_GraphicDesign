@@ -16,7 +16,9 @@ A guide app for graphic design equipment. Students browse **Machines**, pick a *
 
 ## 2. Naming and hierarchy
 
-Machine (level_1) > Workflow (level_2) > Steps.
+Machine (level_1) > Machine Overview > Workflow (level_2) > Steps.
+
+The overview is a page of its own between a machine and its workflows (see section 4). Overview and safety content is stored on the machine. Steps and Appendix are stored on the workflow.
 
 - Names are singular ("Machine", "Workflow"). They live in Firestore `settings/hierarchy` (`levels[n].name` and `singularName`). Edit them in the Firebase console.
 - Variable names, routes and UI text all use machine / workflow.
@@ -39,7 +41,7 @@ Machine (level_1) > Workflow (level_2) > Steps.
 | `adminRequests` | name, email, staffNumber, status (pending/approved/rejected), requestedAt, reviewedBy, reviewedAt |
 
 Details:
-- Step `section`: `overview`, `steps`, `appendix` or `safety`. Overview steps are stored on the machine. Steps, Appendix and Safety are stored on the workflow.
+- Step `section`: `overview`, `steps`, `appendix` or `safety`. Overview and Safety steps are stored on the machine. Steps and Appendix are stored on the workflow. (Overview or Safety steps saved on a workflow before this change stay in the database but are no longer shown.)
 - Step `stepType`: `main` or `sub`. A sub-step must share its parent's section. Order is kept per section.
 - `imageAlts[i]`: text, `""` means decorative, `null` means not yet reviewed.
 - Slug is generated from the item name. Slug paths look like `/machine-slug/workflow-slug`.
@@ -52,16 +54,17 @@ Details:
 ## 4. Public app features
 
 - Deactivated entries are not public. The server does not send them (or their steps) to visitors, and a direct address or saved location for one shows "not found". A workflow's state is per link: it can be active under one machine and deactivated under another.
-- Home page with level cards, then workflow pages. Last location is remembered in `localStorage` (`path_guide_progress_v1`).
-- Tabs: Machine Overview, Steps, Appendix. A tab that is empty or switched off is hidden. Deep link with `?tab=`.
+- Flow: Home (`/`), choosing a machine opens its Machine Overview (`/roland/overview`), a "Continue to workflows" button leads to the workflow list (`/roland`), then a workflow's Steps and Appendix (`/roland/poster`, `/roland/poster?tab=appendix`). The overview always shows before the workflows. A machine with nothing in its overview (or with it switched off) goes straight to its workflows, and `/roland/overview` then redirects to `/roland`. The back arrow from the workflow list returns to the overview. "overview" is a reserved name: no workflow can use it.
+- Last location is remembered in `localStorage` (`path_guide_progress_v1`, including whether it was the overview).
+- A workflow page has the tabs Steps and Appendix. A tab that is empty or switched off is hidden. Deep link with `?tab=`. The overview page has no tab row.
 - Accordions on Overview and Appendix. All sections open when there are three or fewer. Sub-step boxes sit inside. Anchor ids like `overview-1`, `appendix-2-1`. Deep link with `#id`.
 - Steps tab: step cards with a counter ("STEP X OF Y", main steps only). Sub-steps are numbered 1.1, 1.2 and have anchors like `step-2-1`.
 - Previous and next arrows. On accordion tabs they move between sections, on the Steps tab between steps.
 - Sticky title and tab strip. Pinned footer. Back-to-top button (text and arrow at 600px and above, icon only below).
 - Images: gallery and viewer with previous/next and zoom.
 - Video: YouTube, Vimeo, Canvas Studio embed, or a direct file (see section 7).
-- Quick Safety Reminders pop-up. It opens on first visit to a workflow and the button must be scrolled to the end before it can be closed. A red "Quick Safety Reminders" button sits above the first accordion and can reopen it without the scroll gate.
-- 24-hour reset: if the user has been away for more than 24 hours, the Overview and Safety pop-up are shown again as for a first visit. Keys: `path_last_visit_at`, `path_overview_seen_<workflowId>`, `path_safety_seen_<workflowId>`. The timestamp refreshes on activity.
+- Quick Safety Reminders pop-up. It belongs to the machine and appears only on the machine's overview page, not on workflow pages. It opens on the first visit to a machine and the button must be scrolled to the end before it can be closed. A red "Quick Safety Reminders" button sits above the first accordion and can reopen it without the scroll gate.
+- 24-hour reset: if the user has been away for more than 24 hours, the safety pop-up opens again as for a first visit. Keys: `path_last_visit_at`, `path_safety_seen_<machineId>`. The timestamp refreshes on activity.
 - Google Analytics events: `select_machine`, `select_workflow`, `view_tab`, `view_step`, `complete_guide`, `admin_login`.
 - Accessibility: checked with axe (0 violations at the last scan). Print hides floating buttons.
 - Footer: copyright year, contact mailto, "Learning & Teaching Innovation · RMIT College of Vocational Education".
@@ -78,12 +81,13 @@ Details:
 - Tables with publish switches. Top-level items use `item.published`, deeper items use the relationship's `published`.
 - Add and edit item dialog with thumbnail crop (JPEG, PNG or GIF, up to 700 KB).
 - Unlink (removes the link only) versus delete (soft delete to the bin).
-- Share tools: copy link, QR code (PNG download), Canvas embed code (iframe). They are greyed out (tooltip "Activate this entry to share its link") while the entry is deactivated.
+- Share tools: copy link, QR code (PNG download), Canvas embed code (iframe). They are greyed out (tooltip "Activate this entry to share its link") while the entry is deactivated. A machine's shared link points to its overview (`/<machine>/overview`).
 - Information dialogs for items and steps.
 - Homepage and level section titles and subtitles are editable.
 
 ### Steps editor
-- Four section tabs with inline renaming (pencil, tick, X) and Shown/Hidden switches. Hidden tabs are dimmed. Names up to 40 characters, app-wide.
+- On a machine's page the Workflows table is preceded by a separate one-row table, "<machine> overview". Opening it gives an editor with two tabs, Machine Overview and Quick Safety Reminders, saved on the machine. A workflow's editor has two tabs, Steps and Appendix.
+- Tabs have inline renaming (pencil, tick, X) and Shown/Hidden switches. Hidden tabs are dimmed. Names up to 40 characters, app-wide. Switching Overview or Safety off hides that content from visitors.
 - Nested drag and drop for steps and sub-steps.
 - Step dialog: title, rich text, multiple images (drag to reorder, crop), video link, step type and parent.
 - Rich text editor: bold, italic, underline, bullets, numbered list, lettered list (a/b/c), up to three indent levels, links.

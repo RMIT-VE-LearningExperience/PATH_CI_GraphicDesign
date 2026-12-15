@@ -30,6 +30,7 @@ import {
 import {
   Add as AddIcon,
   ArrowBack as ArrowBackIcon,
+  ArrowForward as ArrowForwardIcon,
   ChevronLeft as ChevronLeftIcon,
   ChevronRight as ChevronRightIcon,
   Close as CloseIcon,
@@ -43,7 +44,7 @@ import {
   VerticalAlignTop as VerticalAlignTopIcon,
   Remove as RemoveIcon,
 } from "@mui/icons-material";
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { trackEvent } from "./GoogleAnalytics";
 import Footer from "./Footer";
 import type { Item, Level, RelationshipEntry, Step, TutorialState } from "../../lib/tutorial-store";
@@ -473,14 +474,27 @@ function AccordionSection({ anchorId, title, open, onToggle, level, scrollMargin
 
 type NavEntry = { levelId: string; itemId: string };
 
+// Address segment of a machine's overview page (a workflow cannot use this name)
+const OVERVIEW_SLUG = "overview";
+
 // Used inside loadData before state is stored in useState.
-function resolvePathFromIds(selections: NavEntry[], st: TutorialState): string {
+function resolvePathFromIds(selections: NavEntry[], st: TutorialState, overview = false): string {
   if (selections.length === 0) return "/";
   const parts = selections.map((entry) => {
     const items = st.items[entry.levelId] ?? [];
     return items.find((i) => i.id === entry.itemId)?.slug ?? entry.itemId;
   });
+  // The machine's overview page is /<machine>/overview
+  if (overview && selections.length === 1) parts.push(OVERVIEW_SLUG);
   return "/" + parts.join("/");
+}
+
+// A machine's overview page is worth showing when it has overview or safety content that is switched on
+function overviewIsLive(st: TutorialState, machineId: string, levelCount: number): boolean {
+  if (levelCount < 2) return false;
+  const on = st.appSettings?.stepTabsActive ?? DEFAULT_STEP_TAB_ACTIVE;
+  const steps = st.steps[machineId] ?? [];
+  return (on.overview && steps.some((x) => x.section === "overview")) || (on.safety && steps.some((x) => x.section === "safety"));
 }
 
 // True when every entry in the path is reachable through its parent's link in the data we hold.
@@ -551,6 +565,13 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
   );
 
   const atSteps = selectionStack.length === activeLevels.length && activeLevels.length > 0;
+  // A machine's overview is its own page between the machine and its workflows
+  const [overviewOpen, setOverviewOpen] = useState(false);
+  const overviewOpenRef = useRef(false);
+  overviewOpenRef.current = overviewOpen;
+  const atOverview = overviewOpen && selectionStack.length === 1 && activeLevels.length > 1;
+  // The overview page and a workflow's page share the same layout and behaviour
+  const atGuide = atSteps || atOverview;
   const currentLevel: Level | undefined = atSteps ? undefined : activeLevels[selectionStack.length];
   const parentEntry = selectionStack.length > 0 ? selectionStack[selectionStack.length - 1] : null;
   const parentLevel: Level | undefined =
@@ -607,13 +628,15 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
   const sectionGroups = useMemo(() => {
     const pick = (ownerId: string, section: StepSection): StepGroup[] =>
       tabActive[section] ? groupSteps((state?.steps[ownerId] ?? []).filter((step) => step.section === section)) : [];
-    if (!state || !atSteps || !workflowId) return { overview: [], appendix: [], safety: [] } as Record<"overview" | "appendix" | "safety", StepGroup[]>;
-    return { overview: pick(machineId, "overview"), appendix: pick(workflowId, "appendix"), safety: pick(workflowId, "safety") };
-  }, [state, atSteps, workflowId, machineId, tabActive]);
+    if (!state || !atGuide || !workflowId) return { overview: [], appendix: [], safety: [] } as Record<"overview" | "appendix" | "safety", StepGroup[]>;
+    // Overview and safety belong to the machine and show on its overview page; a workflow has Steps and Appendix
+    if (atOverview) return { overview: pick(machineId, "overview"), appendix: [], safety: pick(machineId, "safety") };
+    return { overview: [], appendix: pick(workflowId, "appendix"), safety: [] };
+  }, [state, atGuide, atOverview, workflowId, machineId, tabActive]);
 
   const visibleTabs = useMemo((): StepSection[] => {
     const tabs: StepSection[] = [];
-    if (sectionGroups.overview.length > 0) tabs.push("overview");
+    if (sectionGroups.overview.length > 0 || sectionGroups.safety.length > 0) tabs.push("overview");
     if (stepEntries.entries.length > 0 && tabActive.steps) tabs.push("steps");
     if (sectionGroups.appendix.length > 0) tabs.push("appendix");
     return tabs;
@@ -628,36 +651,14 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
     if (isStepSection(requested)) urlTabRef.current = requested;
   }, []);
   useEffect(() => {
-    if (atSteps && workflowId && urlTabRef.current) {
+    if (atGuide && workflowId && urlTabRef.current) {
       setTabChoice({ itemId: workflowId, tab: urlTabRef.current });
       urlTabRef.current = null;
     }
-  }, [atSteps, workflowId]);
-
-  // The first time a visitor opens a workflow in a browser session it opens on
-  // Machine Overview (when it has one); after that it opens on Steps. A tab
-  // picked by the visitor, or named in the link, always wins.
-  const [overviewFirstFor, setOverviewFirstFor] = useState<string | null>(null);
-  const overviewSeenRef = useRef(new Set<string>());
-  const hasOverviewTab = visibleTabs.includes("overview");
-  // Layout effect so the first paint is already on the right tab; plain
-  // useEffect on the server, where layout effects only produce a warning
-  const useTabEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
-  useTabEffect(() => {
-    if (!atSteps || !workflowId || !hasOverviewTab) return;
-    const key = `path_overview_seen_${workflowId}`;
-    let seen = overviewSeenRef.current.has(key);
-    try { seen = seen || window.localStorage.getItem(key) === "1"; } catch { /* storage unavailable: fall back to the in-memory record */ }
-    if (seen) return;
-    overviewSeenRef.current.add(key);
-    try { window.localStorage.setItem(key, "1"); } catch { /* ignore */ }
-    setOverviewFirstFor(workflowId);
-  }, [atSteps, workflowId, hasOverviewTab]);
+  }, [atGuide, workflowId]);
 
   const defaultTab: StepSection =
-    overviewFirstFor === workflowId && hasOverviewTab
-      ? "overview"
-      : visibleTabs.includes("steps") ? "steps" : (visibleTabs[0] ?? "steps");
+    visibleTabs.includes("overview") ? "overview" : visibleTabs.includes("steps") ? "steps" : (visibleTabs[0] ?? "steps");
   const activeTab: StepSection =
     tabChoice && tabChoice.itemId === workflowId && visibleTabs.includes(tabChoice.tab)
       ? tabChoice.tab
@@ -720,7 +721,7 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
     setSafetyOpen(true);
   }
   useEffect(() => {
-    if (!atSteps || !workflowId || sectionGroups.safety.length === 0) return;
+    if (!atOverview || !workflowId || sectionGroups.safety.length === 0) return;
     const key = `path_safety_seen_${workflowId}`;
     let seen = safetySeenRef.current.has(key);
     try { seen = seen || window.localStorage.getItem(key) === "1"; } catch { /* storage unavailable: fall back to the in-memory record */ }
@@ -729,7 +730,7 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
     try { window.localStorage.setItem(key, "1"); } catch { /* ignore */ }
     openSafety(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [atSteps, workflowId, sectionGroups.safety.length]);
+  }, [atOverview, workflowId, sectionGroups.safety.length]);
 
   // Keeps the last-visit time up to date while the app is in use, and starts a new visit (forgetting which
   // workflows the overview and the safety pop-up were shown for) when the visitor comes back after more than 24 hours.
@@ -740,7 +741,6 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
       const now = Date.now();
       if (isNewVisit(readLastVisit(), now)) {
         clearSeenFlags();
-        overviewSeenRef.current.clear();
         safetySeenRef.current.clear();
       }
       try { window.localStorage.setItem(LAST_VISIT_KEY, String(now)); } catch { /* ignore */ }
@@ -890,14 +890,14 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
   const [stripHeight, setStripHeight] = useState(0);
   useEffect(() => {
     const strip = stripRef.current;
-    if (!strip || !atSteps) return;
+    if (!strip || !atGuide) return;
     const measure = () => setStripHeight(Math.round(strip.getBoundingClientRect().height));
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
     observer.observe(strip);
     return () => observer.disconnect();
-  }, [atSteps, activeTab, visibleTabs.length]);
+  }, [atGuide, activeTab, visibleTabs.length]);
   const anchorScrollMargin = stripHeight + (isPreviewMode ? 36 : 0) + ANCHOR_GAP;
   const [anchorView, setAnchorView] = useState<{ active: string | null; visible: string[] }>({ active: null, visible: [] });
   // The section we last scrolled to on purpose. Near the end of a page it cannot always reach the top of the
@@ -909,7 +909,7 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
   // Which anchor the reader is at (the last one above the sticky strip) and which ones are on the page
   // right now (those inside a closed section are not)
   useEffect(() => {
-    if (!atSteps || accordionAnchors.length === 0) {
+    if (!atGuide || accordionAnchors.length === 0) {
       setAnchorView((prev) => (prev.active === null && prev.visible.length === 0 ? prev : { active: null, visible: [] }));
       return;
     }
@@ -954,7 +954,7 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
       window.clearTimeout(timer);
       if (frame) cancelAnimationFrame(frame);
     };
-  }, [atSteps, accordionAnchors, accordionOverrides]);
+  }, [atGuide, accordionAnchors, accordionOverrides]);
 
   // Scroll to an anchor. The sections around it always open. The section itself opens only when the
   // reader followed a link to it, not when they stepped to it with the arrows.
@@ -998,7 +998,7 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
   }, []);
   useEffect(() => {
     const target = hashTargetRef.current;
-    if (!target || !atSteps || !workflowId) return;
+    if (!target || !atGuide || !workflowId) return;
     const prefix = target.split("-")[0];
     const tab: StepSection = prefix === "step" ? "steps" : (prefix as "overview" | "appendix");
     if (!visibleTabs.includes(tab)) return;
@@ -1007,7 +1007,7 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
     hashTargetRef.current = null;
     goToAnchor(target, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hashTick, atSteps, workflowId, visibleTabs, activeTab, accordionAnchors]);
+  }, [hashTick, atGuide, workflowId, visibleTabs, activeTab, accordionAnchors]);
 
   const anchorIndex = anchorView.visible.indexOf(anchorView.active ?? "");
   const previousAnchor = anchorIndex > 0 ? anchorView.visible[anchorIndex - 1] : null;
@@ -1073,14 +1073,9 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
 
   // ── Path builder (uses state closure) ────────────────────────────────
 
-  function buildPath(stack: NavEntry[]): string {
-    if (stack.length === 0) return "/";
+  function buildPath(stack: NavEntry[], overview = false): string {
     if (!state) return "/";
-    const parts = stack.map((entry) => {
-      const items = state.items[entry.levelId] ?? [];
-      return items.find((i) => i.id === entry.itemId)?.slug ?? entry.itemId;
-    });
-    return "/" + parts.join("/");
+    return resolvePathFromIds(stack, state, overview);
   }
 
   // ── Data loading ─────────────────────────────────────────────────────
@@ -1126,21 +1121,29 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
             previewSelections.push({ levelId: levels[i].id, itemId: idParam });
           }
           if (previewSelections.length > 0) setSelectionStack(previewSelections);
+          if (previewSelections.length === 1 && params.get("overview") === "1") setOverviewOpen(true);
           return;
         }
 
-        // Resolve from path-based slugs (primary flow)
+        // Resolve from path-based slugs (primary flow). /<machine>/overview is that machine's overview page.
         if (initialSlugs.length > 0) {
+          const wantsOverview = levels.length > 1 && initialSlugs.length === 2 && initialSlugs[1] === OVERVIEW_SLUG;
+          const slugs = wantsOverview ? initialSlugs.slice(0, 1) : initialSlugs;
           const resolved: NavEntry[] = [];
-          for (let i = 0; i < initialSlugs.length && i < levels.length; i++) {
+          for (let i = 0; i < slugs.length && i < levels.length; i++) {
             const item = (newState.items[levels[i].id] ?? []).find(
-              (it) => it.slug === initialSlugs[i],
+              (it) => it.slug === slugs[i],
             );
             if (!item) { setNotFound(true); return; }
             resolved.push({ levelId: levels[i].id, itemId: item.id });
           }
           if (!pathIsLive(resolved, newState, levels.map((l) => l.id))) { setNotFound(true); return; }
           setSelectionStack(resolved);
+          if (wantsOverview) {
+            // A machine with nothing in its overview goes straight to its workflows
+            if (overviewIsLive(newState, resolved[0].itemId, levels.length)) setOverviewOpen(true);
+            else window.history.replaceState({}, "", resolvePathFromIds(resolved, newState));
+          }
           return;
         }
 
@@ -1171,18 +1174,21 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
         try {
           const stored = window.localStorage.getItem(PROGRESS_KEY);
           if (stored) {
-            const parsed = JSON.parse(stored) as { selections?: NavEntry[] };
+            const parsed = JSON.parse(stored) as { selections?: NavEntry[]; overview?: boolean };
             if (parsed.selections?.length) {
               const valid = parsed.selections.every((entry, i) => {
                 const level = levels[i];
                 return level && (newState.items[level.id] ?? []).some((item) => item.id === entry.itemId);
               }) && pathIsLive(parsed.selections, newState, levels.map((l) => l.id));
               if (valid) {
+                const toOverview = !!parsed.overview && parsed.selections.length === 1
+                  && overviewIsLive(newState, parsed.selections[0].itemId, levels.length);
                 setSelectionStack(parsed.selections);
+                setOverviewOpen(toOverview);
                 window.history.replaceState(
                   {},
                   "",
-                  resolvePathFromIds(parsed.selections, newState),
+                  resolvePathFromIds(parsed.selections, newState, toOverview),
                 );
               }
             }
@@ -1204,14 +1210,18 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
     if (!state) return;
     function onPopState() {
       // Moving between sections with a #hash changes only the hash; the page itself has not changed
-      if (window.location.pathname === resolvePathFromIds(selectionStackRef.current, state!)) return;
-      const slugParts = window.location.pathname.split("/").filter(Boolean);
+      if (window.location.pathname === resolvePathFromIds(selectionStackRef.current, state!, overviewOpenRef.current)) return;
+      let slugParts = window.location.pathname.split("/").filter(Boolean);
       const levels = (state!.hierarchy.levels ?? [])
         .filter((l) => l.enabled)
         .sort((a, b) => a.order - b.order);
+      // /<machine>/overview is the machine's overview page
+      const wantsOverview = levels.length > 1 && slugParts.length === 2 && slugParts[1] === OVERVIEW_SLUG;
+      if (wantsOverview) slugParts = slugParts.slice(0, 1);
 
       if (slugParts.length === 0) {
         setSelectionStack([]);
+        setOverviewOpen(false);
         setActiveStepIndex(0);
         window.scrollTo({ top: 0 });
         return;
@@ -1220,11 +1230,12 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
       const resolved: NavEntry[] = [];
       for (let i = 0; i < slugParts.length && i < levels.length; i++) {
         const item = (state!.items[levels[i].id] ?? []).find((it) => it.slug === slugParts[i]);
-        if (!item) { setSelectionStack([]); return; }
+        if (!item) { setSelectionStack([]); setOverviewOpen(false); return; }
         resolved.push({ levelId: levels[i].id, itemId: item.id });
       }
-      if (!pathIsLive(resolved, state!, levels.map((l) => l.id))) { setSelectionStack([]); return; }
+      if (!pathIsLive(resolved, state!, levels.map((l) => l.id))) { setSelectionStack([]); setOverviewOpen(false); return; }
       setSelectionStack(resolved);
+      setOverviewOpen(wantsOverview && overviewIsLive(state!, resolved[0].itemId, levels.length));
       setActiveStepIndex(0);
       window.scrollTo({ top: 0 });
     }
@@ -1236,11 +1247,11 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
   // ── Scroll / back-to-top ──────────────────────────────────────────────
 
   useEffect(() => {
-    if (!atSteps) { setShowBackToTop(false); return; }
+    if (!atGuide) { setShowBackToTop(false); return; }
     function onScroll() { setShowBackToTop(window.scrollY > 400); }
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, [atSteps]);
+  }, [atGuide]);
 
   // ── Step intersection observer ────────────────────────────────────────
 
@@ -1296,10 +1307,10 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
       return;
     }
     if (!currentPageName) return;
-    document.title = currentPageName;
+    document.title = atOverview ? `${currentPageName} overview` : currentPageName;
     mainRef.current?.focus();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectionStack]);
+  }, [selectionStack, overviewOpen]);
 
   // The catch-all route renders this view for unknown slugs, so it is the
   // app's real 404 page and needs its own title
@@ -1324,10 +1335,10 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
   // ── Navigation ────────────────────────────────────────────────────────
 
   const saveProgress = useCallback(
-    (stack: NavEntry[]) => {
+    (stack: NavEntry[], overview = false) => {
       if (isPreviewMode) return;
       try {
-        window.localStorage.setItem(PROGRESS_KEY, JSON.stringify({ selections: stack }));
+        window.localStorage.setItem(PROGRESS_KEY, JSON.stringify({ selections: stack, overview }));
       } catch { /* ignore */ }
     },
     [isPreviewMode],
@@ -1335,26 +1346,30 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
 
   function handleSelect(item: Item, levelId: string) {
     const newStack = [...selectionStack, { levelId, itemId: item.id }];
+    // Choosing a machine opens its overview first (when it has one); the workflows follow from there
+    const toOverview = selectionStack.length === 0 && state !== null && overviewIsLive(state, item.id, activeLevels.length);
     setSelectionStack(newStack);
+    setOverviewOpen(toOverview);
     setActiveStepIndex(0);
     stepRefs.current = [];
     lastTrackedStep.current = -1;
 
     if (!isPreviewMode) {
-      window.history.pushState({}, "", buildPath(newStack));
+      window.history.pushState({}, "", buildPath(newStack, toOverview));
     }
 
     trackEvent(`select_${activeLevels.find((l) => l.id === levelId)?.singularName?.toLowerCase() ?? "item"}`, {
       name: item.name, id: item.id,
     });
 
-    saveProgress(newStack);
+    saveProgress(newStack, toOverview);
     scrollToTop();
   }
 
   function handleBack(targetDepth: number) {
     const newStack = selectionStack.slice(0, targetDepth);
     setSelectionStack(newStack);
+    setOverviewOpen(false);
 
     if (!isPreviewMode) {
       window.history.pushState({}, "", buildPath(newStack));
@@ -1362,6 +1377,26 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
 
     saveProgress(newStack);
     scrollToTop();
+  }
+
+  // The overview's "continue" button: on to this machine's workflows
+  function handleProceed() {
+    setOverviewOpen(false);
+    if (!isPreviewMode) window.history.pushState({}, "", buildPath(selectionStack));
+    saveProgress(selectionStack);
+    scrollToTop();
+  }
+
+  // The back arrow: from a machine's workflows it returns to that machine's overview (when it has one)
+  function handleBackStep() {
+    if (selectionStack.length === 1 && !overviewOpen && state && overviewIsLive(state, selectionStack[0].itemId, activeLevels.length)) {
+      setOverviewOpen(true);
+      if (!isPreviewMode) window.history.pushState({}, "", buildPath(selectionStack, true));
+      saveProgress(selectionStack, true);
+      scrollToTop();
+      return;
+    }
+    handleBack(selectionStack.length - 1);
   }
 
   // ── Preview banner ────────────────────────────────────────────────────
@@ -1522,7 +1557,7 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
 
   // ── Inner selection (level 2+) ────────────────────────────────────────
 
-  if (!atSteps && currentLevel) {
+  if (!atSteps && !atOverview && currentLevel) {
     const level1Item = state.items[activeLevels[0]?.id ?? ""]?.find((i) => i.id === selectionStack[0]?.itemId);
     const level2Item = selectionStack.length > 1
       ? state.items[activeLevels[1]?.id ?? ""]?.find((i) => i.id === selectionStack[1]?.itemId)
@@ -1543,7 +1578,7 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
         {previewBanner}
         <Container maxWidth="md">
           <Stack component="nav" aria-label="Guide navigation" direction="row" spacing={1.5} sx={{ mb: { xs: 4, sm: 5 }, alignItems: "center" }}>
-            <NavIconButton onClick={() => handleBack(selectionStack.length - 1)} ariaLabel="Back">
+            <NavIconButton onClick={handleBackStep} ariaLabel="Back">
               <ArrowBackIcon />
             </NavIconButton>
             <Stack spacing={0.25} sx={{ flex: 1, textAlign: "center" }}>
@@ -1612,7 +1647,7 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
 
   // ── Steps view ────────────────────────────────────────────────────────
 
-  if (atSteps) {
+  if (atGuide) {
     const level1Item = state.items[activeLevels[0]?.id ?? ""]?.find((i) => i.id === selectionStack[0]?.itemId);
     const level2Item = selectionStack.length > 1
       ? state.items[activeLevels[1]?.id ?? ""]?.find((i) => i.id === selectionStack[1]?.itemId)
@@ -1628,7 +1663,7 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
           {previewBanner}
           <Container maxWidth="md">
             <Stack component="nav" aria-label="Guide navigation" direction="row" spacing={1.5} sx={{ mb: { xs: 4, sm: 5 }, alignItems: "center" }}>
-              <NavIconButton onClick={() => handleBack(selectionStack.length - 1)} ariaLabel="Back">
+              <NavIconButton onClick={handleBackStep} ariaLabel="Back">
                 <ArrowBackIcon />
               </NavIconButton>
               <Stack spacing={0.25} sx={{ flex: 1, textAlign: "center" }}>
@@ -1667,7 +1702,7 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
         <Box sx={{ py: { xs: 4, sm: 5, md: 7 } }}>
           <Container maxWidth="md">
             <Stack component="nav" aria-label="Guide navigation" direction="row" spacing={1.5} sx={{ mb: { xs: 4, sm: 5 }, alignItems: "center" }}>
-              <NavIconButton onClick={() => handleBack(selectionStack.length - 1)} ariaLabel="Back">
+              <NavIconButton onClick={handleBackStep} ariaLabel="Back">
                 <ArrowBackIcon />
               </NavIconButton>
               <Stack spacing={0.25} sx={{ flex: 1, textAlign: "center" }}>
@@ -1780,6 +1815,23 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
                 >
                   {sectionGroups.safety.length > 0 && <Box sx={{ display: "flex", justifyContent: "flex-start", mb: 2 }}>{safetyButton}</Box>}
                   {renderAccordion(sectionGroups.overview, "overview")}
+                  {atOverview && (
+                    <Box sx={{ display: "flex", justifyContent: "center", mt: { xs: 4, sm: 5 } }}>
+                      <Button
+                        onClick={handleProceed}
+                        variant="contained"
+                        endIcon={<ArrowForwardIcon aria-hidden="true" />}
+                        sx={{
+                          minHeight: 48, px: 4, textTransform: "none", fontWeight: 700, fontSize: "1rem",
+                          bgcolor: colors.primary, boxShadow: "none",
+                          "&:hover": { bgcolor: colors.darkBg, boxShadow: "none" },
+                          "&:focus-visible": { outline: `3px solid ${colors.primary}`, outlineOffset: 2 },
+                        }}
+                      >
+                        Continue to {activeLevels[1]?.name.toLowerCase() ?? "workflows"}s
+                      </Button>
+                    </Box>
+                  )}
                 </Box>
               )}
 
