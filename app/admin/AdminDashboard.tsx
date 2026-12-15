@@ -1053,47 +1053,74 @@ export default function AdminDashboard() {
   // A separate one-row table on a machine's page: the machine's overview and safety reminders, shown before its workflows
   function renderOverviewTable() {
     const machine = navStack[0];
-    const owned = state?.steps[machine?.itemId ?? ""] ?? [];
-    const count = (section: StepSection) => owned.filter((x) => x.section === section && x.stepType === "main").length;
+    const machineItem = (state?.items[activeLevels[0]?.id ?? ""] ?? []).find((i) => i.id === machine?.itemId);
+    if (!machine || !machineItem) return null;
+    const features = state!.appSettings.features;
+    const overviewOn = machineItem.overviewPublished !== false;
+    // Visitors can only reach the overview while the machine and its overview are both active
+    const shareable = overviewOn && machineItem.published;
+    const name = `${machine.itemName} Overview`;
+    const url = `${window.location.origin}/${machineItem.slug ?? machineItem.id}/overview`;
     const headCell = { fontWeight: 700, color: "#45443F", fontSize: "0.95rem", padding: "16px" } as const;
+    const shareButton = (label: string, title: string, icon: React.ReactNode, onClick: () => void) => (
+      <Tooltip title={shareable ? title : "Activate this entry to share its link"}>
+        <span>
+          <IconButton size="small" disabled={!shareable} aria-label={`${label} for ${name}`} onClick={(e) => { e.stopPropagation(); onClick(); }}>
+            {icon}
+          </IconButton>
+        </span>
+      </Tooltip>
+    );
     return (
-      <Box sx={{ mb: 4 }}>
-        <Typography variant="h5" component="h2" sx={{ color: "#45443F", fontWeight: 700, mb: 2 }}>
-          {tabLabels.overview}
-        </Typography>
-        <TableContainer component={Paper} elevation={2} sx={{ borderRadius: 1, overflow: "hidden" }}>
-          <Table aria-label={`${machine.itemName} overview`}>
-            <TableHead>
-              <TableRow sx={{ bgcolor: "#f2f2f2", borderBottom: "2px solid #E5E1D7" }}>
-                <TableCell sx={headCell}>{activeLevels[0]?.singularName ?? "Machine"} overview</TableCell>
-                <TableCell sx={headCell}>Content</TableCell>
-                <TableCell align="center" sx={{ ...headCell, width: 140 }}><Box component="span" sx={visuallyHiddenSx}>Actions</Box></TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              <TableRow hover sx={{ cursor: "pointer" }} onClick={() => setOverviewOpen(true)}>
-                <TableCell sx={{ padding: "12px 16px", fontWeight: 600 }}>{machine.itemName} overview</TableCell>
-                <TableCell sx={{ padding: "12px 16px" }}>
-                  <Typography variant="body2" color="text.secondary">
-                    {tabLabels.overview}: {count("overview")} · {tabLabels.safety}: {count("safety")}
-                  </Typography>
-                </TableCell>
-                <TableCell align="center" sx={{ padding: "12px 16px" }}>
-                  <Button
+      <TableContainer component={Paper} elevation={2} sx={{ borderRadius: 1, overflow: "hidden", mb: 4 }}>
+        <Table aria-label={name}>
+          <TableHead>
+            <TableRow sx={{ bgcolor: "#f2f2f2", borderBottom: "2px solid #E5E1D7" }}>
+              <TableCell sx={headCell}>{activeLevels[0]?.singularName ?? "Machine"} Overview</TableCell>
+              <TableCell align="center" sx={{ ...headCell, width: 196 }}><Box component="span" sx={visuallyHiddenSx}>Actions</Box></TableCell>
+              <TableCell align="center" sx={headCell}>Status</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            <TableRow hover sx={{ cursor: "pointer" }} onClick={() => setOverviewOpen(true)}>
+              <TableCell sx={{ padding: "12px 16px" }}>
+                <Link
+                  component="button"
+                  variant="body1"
+                  underline="hover"
+                  onClick={(e: React.MouseEvent) => { e.stopPropagation(); setOverviewOpen(true); }}
+                  sx={{ fontWeight: 600, color: "#000054", textAlign: "left" }}
+                >
+                  {name}
+                </Link>
+              </TableCell>
+              <TableCell align="center" sx={{ padding: "4px 16px" }} onClick={(e) => e.stopPropagation()}>
+                <Stack direction="row" spacing={0.5} justifyContent="center">
+                  {features.copyLink && shareButton("Copy link", "Copy link", <ContentCopyIcon fontSize="small" />, () => setCopyLinkTarget({ itemName: name, url }))}
+                  {features.qrCode && shareButton("Download QR code", "Download QR code", <QrCodeIcon fontSize="small" />, () => setQrTarget({ itemName: name, url }))}
+                  {features.canvasEmbed && shareButton("Embed in Canvas LMS", "Embed in Canvas LMS", <SettingsEthernetIcon fontSize="small" />, () => setEmbedTarget({ itemName: name, url }))}
+                </Stack>
+              </TableCell>
+              <TableCell align="center" sx={{ padding: "4px 16px" }} onClick={(e) => e.stopPropagation()}>
+                <Tooltip title={overviewOn ? "Deactivate" : "Activate"}>
+                  <Switch
+                    checked={overviewOn}
+                    onChange={() => void dispatch("updateItem", { levelId: activeLevels[0].id, itemId: machineItem.id, overviewPublished: !overviewOn })}
+                    inputProps={{ "aria-label": `Published: ${name}` }}
                     size="small"
-                    variant="outlined"
-                    aria-label={`Open ${machine.itemName} overview`}
-                    onClick={(e) => { e.stopPropagation(); setOverviewOpen(true); }}
-                    sx={{ textTransform: "none", fontWeight: 600, color: "#000054", borderColor: "#000054" }}
-                  >
-                    Open
-                  </Button>
-                </TableCell>
-              </TableRow>
-            </TableBody>
-          </Table>
-        </TableContainer>
-      </Box>
+                    sx={{
+                      "& .MuiSwitch-switchBase.Mui-checked": { color: "#135b22" },
+                      "& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track": { bgcolor: "#b8b8d1" },
+                      "& .MuiSwitch-switchBase": { color: "#C4321A" },
+                      "& .MuiSwitch-track": { bgcolor: "#efc9c2" },
+                    }}
+                  />
+                </Tooltip>
+              </TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
+      </TableContainer>
     );
   }
 
@@ -1367,12 +1394,12 @@ export default function AdminDashboard() {
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 2, mb: 3 }}>
           <Typography variant="body2" color="text.secondary">
             {stepTab === "overview"
-              ? `Written once for ${navStack[0]?.itemName ?? "this machine"} and shown on every workflow under it. Shown to visitors as an accordion.`
+              ? ""
               : stepTab === "steps"
                 ? "Numbered steps. Drag to reorder, and nest sub-steps under a main step."
                 : stepTab === "appendix"
                   ? "Extra reference material for this workflow. Shown to visitors as an accordion."
-                  : "Shown to visitors as a pop-up the first time they open this workflow in a browser session."}
+                  : `Shown to visitors as a pop-up the first time they open ${navStack[0]?.itemName ?? "this machine"}'s overview, and from a red button on that page.`}
           </Typography>
           <Button
             variant="contained"

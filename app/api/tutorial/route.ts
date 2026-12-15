@@ -32,7 +32,7 @@ import {
 
 type ActionPayload =
   | { action: "addItem"; levelId: string; name: string; description?: string; thumbnailDataUrl?: string }
-  | { action: "updateItem"; levelId: string; itemId: string; name?: string; description?: string; thumbnailDataUrl?: string; published?: boolean }
+  | { action: "updateItem"; levelId: string; itemId: string; name?: string; description?: string; thumbnailDataUrl?: string; published?: boolean; overviewPublished?: boolean }
   | { action: "deleteItem"; levelId: string; itemId: string }
   | { action: "linkItem"; parentLevelId: string; parentItemId: string; childLevelId: string; childItemId: string }
   | { action: "unlinkItem"; parentLevelId: string; parentItemId: string; childItemId: string }
@@ -73,6 +73,7 @@ async function executeAction(payload: ActionPayload, modifiedBy: string): Promis
           description: payload.description,
           thumbnailDataUrl: payload.thumbnailDataUrl,
           published: payload.published,
+          overviewPublished: payload.overviewPublished,
         },
         modifiedBy,
       );

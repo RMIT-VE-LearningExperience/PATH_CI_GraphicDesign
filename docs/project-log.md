@@ -32,7 +32,7 @@ The overview is a page of its own between a machine and its workflows (see secti
 | `settings/hierarchy` | Level names, types, order |
 | `settings/appSettings` | `features` (copyLink, qrCode, canvasEmbed, fullItemListView), `stepTabs` (names), `stepTabsActive` (on/off) |
 | `settings/homepage` | Home page title and description |
-| `items/{levelId}/items/{itemId}` | name, description, thumbnailUrl, thumbnailAlt, slug, published, createdAt, lastModified, modifiedBy |
+| `items/{levelId}/items/{itemId}` | name, description, thumbnailUrl, thumbnailAlt, slug, published, overviewPublished (machines only), createdAt, lastModified, modifiedBy |
 | `links/{parentKey}/children/{childId}` | Parent/child links: childLevelId, published, order |
 | `steps/{ownerId}/items/{stepId}` | title, contentHtml, imageUrls[], imageAlts[], videoUrl, section, stepType, parentStepId, order |
 | `deletedItems` | Soft-delete bin: originalId, type, parentId, name, location, deletedAt, deletedBy, data |
@@ -54,12 +54,13 @@ Details:
 ## 4. Public app features
 
 - Deactivated entries are not public. The server does not send them (or their steps) to visitors, and a direct address or saved location for one shows "not found". A workflow's state is per link: it can be active under one machine and deactivated under another.
-- Flow: Home (`/`), choosing a machine opens its Machine Overview (`/roland/overview`), a "Continue to workflows" button leads to the workflow list (`/roland`), then a workflow's Steps and Appendix (`/roland/poster`, `/roland/poster?tab=appendix`). The overview always shows before the workflows. A machine with nothing in its overview (or with it switched off) goes straight to its workflows, and `/roland/overview` then redirects to `/roland`. The back arrow from the workflow list returns to the overview. "overview" is a reserved name: no workflow can use it.
+- Flow: Home (`/`), choosing a machine opens its Machine Overview (`/roland/overview`), a "Continue to workflows" button leads to the workflow list (`/roland`), then a workflow's Steps and Appendix (`/roland/poster`, `/roland/poster?tab=appendix`). The overview always shows before the workflows while it is switched on. A machine with nothing in its overview (or with it switched off) goes straight to its workflows, and `/roland/overview` then redirects to `/roland`. The back arrow from the workflow list returns to the overview. "overview" is a reserved name: no workflow can use it.
 - Last location is remembered in `localStorage` (`path_guide_progress_v1`, including whether it was the overview).
 - A workflow page has the tabs Steps and Appendix. A tab that is empty or switched off is hidden. Deep link with `?tab=`. The overview page has no tab row.
 - Accordions on Overview and Appendix. All sections open when there are three or fewer. Sub-step boxes sit inside. Anchor ids like `overview-1`, `appendix-2-1`. Deep link with `#id`.
 - Steps tab: step cards with a counter ("STEP X OF Y", main steps only). Sub-steps are numbered 1.1, 1.2 and have anchors like `step-2-1`.
-- Previous and next arrows. On accordion tabs they move between sections, on the Steps tab between steps.
+- Previous and next arrows. On accordion tabs (Overview, Appendix) they move between sections and show only while at least one entry is expanded. On the Steps tab they move between steps.
+- The heading on `/<machine>/overview` reads "Overview"; screen readers hear the machine's name first ("Roland Overview"), through visually hidden text inside the heading.
 - Sticky title and tab strip. Pinned footer. Back-to-top button (text and arrow at 600px and above, icon only below).
 - Images: gallery and viewer with previous/next and zoom.
 - Video: YouTube, Vimeo, Canvas Studio embed, or a direct file (see section 7).
@@ -86,7 +87,7 @@ Details:
 - Homepage and level section titles and subtitles are editable.
 
 ### Steps editor
-- On a machine's page the Workflows table is preceded by a separate one-row table, "<machine> overview". Opening it gives an editor with two tabs, Machine Overview and Quick Safety Reminders, saved on the machine. A workflow's editor has two tabs, Steps and Appendix.
+- On a machine's page the Workflows table is preceded by a separate one-row table, "<machine> Overview", with copy link, QR code and Canvas embed icons and a status toggle. The toggle is stored on the machine as `overviewPublished` (missing means on); off hides the overview page and its safety reminders from visitors and greys out the icons. Selecting the name opens an editor with two tabs, Machine Overview and Quick Safety Reminders, saved on the machine. A workflow's editor has two tabs, Steps and Appendix.
 - Tabs have inline renaming (pencil, tick, X) and Shown/Hidden switches. Hidden tabs are dimmed. Names up to 40 characters, app-wide. Switching Overview or Safety off hides that content from visitors.
 - Nested drag and drop for steps and sub-steps.
 - Step dialog: title, rich text, multiple images (drag to reorder, crop), video link, step type and parent.
