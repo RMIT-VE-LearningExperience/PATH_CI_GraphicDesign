@@ -490,8 +490,10 @@ function resolvePathFromIds(selections: NavEntry[], st: TutorialState, overview 
 }
 
 // A machine's overview page is worth showing when it has overview or safety content that is switched on
-function overviewIsLive(st: TutorialState, machineId: string, levelCount: number): boolean {
+function overviewIsLive(st: TutorialState, machineId: string, levelCount: number, ignoreSwitch = false): boolean {
   if (levelCount < 2) return false;
+  const machine = Object.values(st.items).flat().find((i) => i.id === machineId);
+  if (!ignoreSwitch && machine?.overviewPublished === false) return false;
   const on = st.appSettings?.stepTabsActive ?? DEFAULT_STEP_TAB_ACTIVE;
   const steps = st.steps[machineId] ?? [];
   return (on.overview && steps.some((x) => x.section === "overview")) || (on.safety && steps.some((x) => x.section === "safety"));
@@ -1009,6 +1011,9 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hashTick, atGuide, workflowId, visibleTabs, activeTab, accordionAnchors]);
 
+  // On an accordion tab (Overview, Appendix) the arrows show only while at least one entry is expanded
+  const anyAccordionOpen = accordionTab === null
+    || sectionGroups[accordionTab].some((group) => isAccordionOpen(group.main.id, sectionGroups[accordionTab].length <= 3));
   const anchorIndex = anchorView.visible.indexOf(anchorView.active ?? "");
   const previousAnchor = anchorIndex > 0 ? anchorView.visible[anchorIndex - 1] : null;
   const nextAnchor = anchorIndex + 1 < anchorView.visible.length ? anchorView.visible[anchorIndex + 1] : null;
@@ -1347,7 +1352,7 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
   function handleSelect(item: Item, levelId: string) {
     const newStack = [...selectionStack, { levelId, itemId: item.id }];
     // Choosing a machine opens its overview first (when it has one); the workflows follow from there
-    const toOverview = selectionStack.length === 0 && state !== null && overviewIsLive(state, item.id, activeLevels.length);
+    const toOverview = selectionStack.length === 0 && state !== null && overviewIsLive(state, item.id, activeLevels.length, isPreviewMode);
     setSelectionStack(newStack);
     setOverviewOpen(toOverview);
     setActiveStepIndex(0);
@@ -1389,7 +1394,7 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
 
   // The back arrow: from a machine's workflows it returns to that machine's overview (when it has one)
   function handleBackStep() {
-    if (selectionStack.length === 1 && !overviewOpen && state && overviewIsLive(state, selectionStack[0].itemId, activeLevels.length)) {
+    if (selectionStack.length === 1 && !overviewOpen && state && overviewIsLive(state, selectionStack[0].itemId, activeLevels.length, isPreviewMode)) {
       setOverviewOpen(true);
       if (!isPreviewMode) window.history.pushState({}, "", buildPath(selectionStack, true));
       saveProgress(selectionStack, true);
@@ -1738,7 +1743,13 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
                   component="h1"
                   sx={{ fontSize: { xs: "1.4rem", sm: "2.25rem", md: "2.5rem" }, lineHeight: { xs: 1.2, sm: 1.235 }, fontWeight: 800, letterSpacing: "-0.02em", color: colors.text, mb: { xs: 0.25, sm: 1 } }}
                 >
-                  {lastItem?.name ?? ""}
+                  {atOverview ? (
+                    // The heading reads "Overview"; screen readers hear the machine's name first ("Roland Overview")
+                    <>
+                      <Box component="span" sx={srOnlySx}>{lastItem?.name ?? ""} </Box>
+                      Overview
+                    </>
+                  ) : (lastItem?.name ?? "")}
                 </Typography>
                 {activeTab !== "steps" && (
                   // Overview and Appendix have no step counter; keep its height so the strip does not change size between tabs
@@ -2062,7 +2073,7 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
 
         {/* Floating shortcuts sit in a landmark so no content is outside one */}
         <Box component="nav" aria-label="Page shortcuts">
-        {hasAnchorTab && anchorView.visible.length > 1 && (
+        {hasAnchorTab && anyAccordionOpen && anchorView.visible.length > 1 && (
           <Stack spacing={1} sx={{ position: "fixed", bottom: 128, right: 24, zIndex: 20, "@media print": { display: "none" } }}>
             {([
               { label: activeTab === "steps" ? "Previous step" : "Previous section", target: previousAnchor, Icon: KeyboardArrowUpIcon },

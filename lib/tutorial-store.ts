@@ -45,6 +45,8 @@ export type Item = {
   thumbnailAlt?: string;
   slug: string;
   published: boolean;
+  // Machines only: false hides the machine's overview page (and its safety reminders) from visitors. Missing means on.
+  overviewPublished?: boolean;
   createdAt: Date;
   lastModified: Date;
   modifiedBy: string;
@@ -400,9 +402,14 @@ export async function getTutorialState(publishedOnly = false): Promise<TutorialS
     await Promise.all(
       Array.from(stepOwners.keys()).map(async (itemId) => {
         const snap = await stepsCol(itemId).get();
-        steps[itemId] = snap.docs
+        let list = snap.docs
           .map((doc) => toStep(doc.id, doc.data()))
           .sort((a, b) => a.order - b.order);
+        // Visitors do not get the overview or safety content of a machine whose overview is switched off
+        if (publishedOnly && stepOwners.get(itemId)?.overviewPublished === false) {
+          list = list.filter((step) => step.section !== "overview" && step.section !== "safety");
+        }
+        steps[itemId] = list;
       }),
     );
   }
@@ -497,7 +504,7 @@ export async function addItem(
 export async function updateItem(
   levelId: string,
   itemId: string,
-  updates: { name?: string; description?: string; thumbnailDataUrl?: string; published?: boolean },
+  updates: { name?: string; description?: string; thumbnailDataUrl?: string; published?: boolean; overviewPublished?: boolean },
   modifiedBy?: string,
 ): Promise<TutorialState> {
   const fields: Record<string, unknown> = {
@@ -512,6 +519,7 @@ export async function updateItem(
   }
   if (updates.description !== undefined) fields.description = updates.description;
   if (updates.published !== undefined) fields.published = updates.published;
+  if (updates.overviewPublished !== undefined) fields.overviewPublished = updates.overviewPublished;
   if (updates.thumbnailDataUrl !== undefined) {
     fields.thumbnailUrl = await resolveImageUrl(
       updates.thumbnailDataUrl,
