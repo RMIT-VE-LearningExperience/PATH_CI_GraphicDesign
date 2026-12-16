@@ -456,6 +456,19 @@ export async function createPreviewToken(): Promise<string> {
 
 // ============= ITEMS =============
 
+// A machine's overview page lives at /<machine>/overview, so no workflow (or any item below the
+// first level) may use that address
+async function assertNameAllowed(levelId: string, name: string): Promise<void> {
+  if (generateSlug(name) !== "overview") return;
+  const snap = await db.collection("settings").doc("hierarchy").get();
+  const levels = ((snap.data() as { levels?: Level[] } | undefined)?.levels ?? [])
+    .filter((l) => l.enabled)
+    .sort((a, b) => a.order - b.order);
+  if (levels.length > 1 && levels[0]?.id !== levelId) {
+    throw new Error('The name "Overview" is reserved for each machine\'s overview page. Please choose another name.');
+  }
+}
+
 export async function addItem(
   levelId: string,
   name: string,
@@ -463,6 +476,7 @@ export async function addItem(
   thumbnailDataUrl?: string,
   modifiedBy?: string,
 ): Promise<TutorialState> {
+  await assertNameAllowed(levelId, name);
   const ref = itemsCol(levelId).doc();
   const thumbnailUrl = await resolveImageUrl(thumbnailDataUrl, `${levelId}/${ref.id}/thumbnail`);
 
@@ -492,6 +506,7 @@ export async function updateItem(
   };
 
   if (updates.name !== undefined) {
+    await assertNameAllowed(levelId, updates.name);
     fields.name = updates.name;
     fields.slug = generateSlug(updates.name);
   }
