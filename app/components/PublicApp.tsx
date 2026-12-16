@@ -1822,7 +1822,9 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
                   {sectionGroups.safety.length > 0 && !atOverview && <Box sx={{ display: "flex", justifyContent: "flex-start", mb: 2 }}>{safetyButton}</Box>}
                   {renderAccordion(sectionGroups.overview, "overview")}
                   {atOverview && (
-                    <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-start", gap: 2, mt: { xs: 4, sm: 5 } }}>
+                    <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-start", gap: 2, mt: { xs: 4, sm: 5 },
+                      // Too narrow for both side by side: stack them and centre them
+                      "@media (max-width:650px)": { flexDirection: "column", justifyContent: "center" } }}>
                       {sectionGroups.safety.length > 0 && safetyButton}
                       <Button
                         onClick={handleProceed}
