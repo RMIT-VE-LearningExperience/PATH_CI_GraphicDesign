@@ -1818,10 +1818,12 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
                   aria-labelledby={visibleTabs.length > 1 ? "step-tab-overview" : undefined}
                   sx={{ pb: { xs: 6, sm: 8 } }}
                 >
-                  {sectionGroups.safety.length > 0 && <Box sx={{ display: "flex", justifyContent: "flex-start", mb: 2 }}>{safetyButton}</Box>}
+                  {/* On the machine overview the safety button sits at the bottom, next to "Continue" */}
+                  {sectionGroups.safety.length > 0 && !atOverview && <Box sx={{ display: "flex", justifyContent: "flex-start", mb: 2 }}>{safetyButton}</Box>}
                   {renderAccordion(sectionGroups.overview, "overview")}
                   {atOverview && (
-                    <Box sx={{ display: "flex", justifyContent: "center", mt: { xs: 4, sm: 5 } }}>
+                    <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-start", gap: 2, mt: { xs: 4, sm: 5 } }}>
+                      {sectionGroups.safety.length > 0 && safetyButton}
                       <Button
                         onClick={handleProceed}
                         variant="contained"

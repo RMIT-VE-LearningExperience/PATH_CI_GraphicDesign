@@ -65,7 +65,7 @@ Details:
 - Sticky title and tab strip. Pinned footer. Back-to-top button (text and arrow at 600px and above, icon only below).
 - Images: gallery and viewer with previous/next and zoom.
 - Video: YouTube, Vimeo, Canvas Studio embed, or a direct file (see section 7).
-- Quick Safety Reminders pop-up. It belongs to the machine and appears only on the machine's overview page, not on workflow pages. It opens on the first visit to a machine and the button must be scrolled to the end before it can be closed. A red "Quick Safety Reminders" button sits above the first accordion and can reopen it without the scroll gate.
+- Quick Safety Reminders pop-up. It belongs to the machine and appears only on the machine's overview page, not on workflow pages. It opens on the first visit to a machine and the button must be scrolled to the end before it can be closed. A red "Quick Safety Reminders" button sits at the bottom left of the overview, next to the "Continue to workflows" button (they stack on narrow screens), and can reopen it without the scroll gate.
 - 24-hour reset: if the user has been away for more than 24 hours, the safety pop-up opens again as for a first visit. Keys: `path_last_visit_at`, `path_safety_seen_<machineId>`. The timestamp refreshes on activity.
 - Google Analytics events: `select_machine`, `select_workflow`, `view_tab`, `view_step`, `complete_guide`, `admin_login`.
 - Accessibility: checked with axe (0 violations at the last scan). Print hides floating buttons.
