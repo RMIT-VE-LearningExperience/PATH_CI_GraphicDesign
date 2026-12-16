@@ -132,6 +132,8 @@ function SectionSettings({
 
   return (
     <Box sx={{ mb: 3 }}>
+      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2, flexWrap: "wrap" }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", flex: 1, minWidth: 0 }}>
       <TextField
         label="Section Title"
         size="small"
@@ -145,9 +147,8 @@ function SectionSettings({
             </InputAdornment>
           ),
         }}
-        sx={{ mb: 2, minWidth: 260, maxWidth: "50%" }}
+        sx={{ minWidth: 220, flex: "1 1 220px", maxWidth: 320 }}
       />
-      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <TextField
           label="Subtitle"
           size="small"
@@ -161,8 +162,9 @@ function SectionSettings({
               </InputAdornment>
             ),
           }}
-          sx={{ minWidth: 260, maxWidth: "50%" }}
+          sx={{ minWidth: 220, flex: "1 1 220px", maxWidth: 480 }}
         />
+      </Box>
         <Button
           variant="contained"
           onClick={onAdd}
