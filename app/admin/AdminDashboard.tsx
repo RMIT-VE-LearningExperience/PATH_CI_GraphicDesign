@@ -213,6 +213,11 @@ function SectionSettings({
   );
 }
 
+// Shared column widths so the machine overview table lines up with the workflows table
+const COL_ACTIONS = 196;
+const COL_EDITED = 160;
+const COL_STATUS = 120;
+
 // ── Main component ────────────────────────────────────────────────────
 
 export default function AdminDashboard() {
@@ -903,7 +908,7 @@ export default function AdminDashboard() {
           </TableCell>
         )}
 
-        <TableCell align="center" sx={{ padding: "4px 8px", width: showShareTools ? 196 : 52 }}>
+        <TableCell align="center" sx={{ padding: "4px 8px", width: showShareTools ? COL_ACTIONS : 52 }}>
           <Stack direction="row" alignItems="center" justifyContent="center">
             <IconButton
               size="small"
@@ -988,7 +993,7 @@ export default function AdminDashboard() {
 
     return (
       <TableContainer component={Paper} elevation={2} sx={{ borderRadius: 1, overflow: "hidden", mb: 3 }}>
-        <Table>
+        <Table sx={opts.isGlobalList ? undefined : { tableLayout: "fixed" }}>
           <TableHead>
             <TableRow sx={{ bgcolor: "#f2f2f2", borderBottom: "2px solid #E5E1D7" }}>
               <TableCell
@@ -1013,24 +1018,26 @@ export default function AdminDashboard() {
                   Active In
                 </TableCell>
               )}
-              <TableCell align="center" sx={{ fontWeight: 700, color: "#45443F", fontSize: "0.95rem", padding: "16px", width: showShareTools ? 196 : 52 }}>
+              <TableCell align="center" sx={{ fontWeight: 700, color: "#45443F", fontSize: "0.95rem", padding: "16px", width: showShareTools ? COL_ACTIONS : 52 }}>
                 <Box component="span" sx={visuallyHiddenSx}>Actions</Box>
               </TableCell>
               <TableCell
                 align="center"
                 sortDirection={sortColumn === "lastEdited" ? (sortAsc ? "asc" : "desc") : false}
-                sx={{ fontWeight: 700, color: "#45443F", fontSize: "0.95rem", padding: "16px" }}
+                sx={{ fontWeight: 700, color: "#45443F", fontSize: "0.95rem", padding: "16px", ...(opts.isGlobalList ? {} : { width: COL_EDITED }) }}
               >
                 <TableSortLabel
                   active={sortColumn === "lastEdited"}
                   direction={sortColumn === "lastEdited" && !sortAsc ? "desc" : "asc"}
                   onClick={() => handleSortClick("lastEdited")}
+                  // Take the sort arrow out of the flow so the label itself is centred over the dates
+                  sx={{ position: "relative", "& .MuiTableSortLabel-icon": { position: "absolute", left: "100%", m: 0 } }}
                 >
                   Last Edited
                 </TableSortLabel>
               </TableCell>
               {!opts.isGlobalList && (
-                <TableCell align="center" sx={{ fontWeight: 700, color: "#45443F", fontSize: "0.95rem", padding: "16px" }}>Status</TableCell>
+                <TableCell align="center" sx={{ fontWeight: 700, color: "#45443F", fontSize: "0.95rem", padding: "16px", width: COL_STATUS }}>Status</TableCell>
               )}
             </TableRow>
           </TableHead>
@@ -1082,7 +1089,7 @@ export default function AdminDashboard() {
     );
     return (
       <TableContainer component={Paper} elevation={2} sx={{ borderRadius: 1, overflow: "hidden", mb: 4 }}>
-        <Table aria-label={name}>
+        <Table aria-label={name} sx={{ tableLayout: "fixed" }}>
           <TableBody>
             <TableRow hover sx={{ cursor: "pointer" }} onClick={() => setOverviewOpen(true)}>
               <TableCell sx={{ padding: "12px 16px" }}>
@@ -1096,21 +1103,23 @@ export default function AdminDashboard() {
                   {name}
                 </Link>
               </TableCell>
-              <TableCell align="center" sx={{ padding: "4px 16px" }} onClick={(e) => e.stopPropagation()}>
+              <TableCell align="center" sx={{ padding: "4px 8px", width: COL_ACTIONS }} onClick={(e) => e.stopPropagation()}>
                 <Box component="span" sx={visuallyHiddenSx}>Actions: </Box>
-                <Stack direction="row" spacing={0.5} justifyContent="center">
+                <Stack direction="row" justifyContent="center" alignItems="center">
+                  {/* Same width as the ⋮ menu button in the workflow rows, so the icons line up */}
+                  <Box aria-hidden="true" sx={{ width: 30, flexShrink: 0 }} />
                   {features.copyLink && shareButton("Copy link", "Copy link", <ContentCopyIcon fontSize="small" />, () => setCopyLinkTarget({ itemName: name, url }))}
                   {features.qrCode && shareButton("Download QR code", "Download QR code", <QrCodeIcon fontSize="small" />, () => setQrTarget({ itemName: name, url }))}
                   {features.canvasEmbed && shareButton("Embed in Canvas LMS", "Embed in Canvas LMS", <SettingsEthernetIcon fontSize="small" />, () => setEmbedTarget({ itemName: name, url }))}
                 </Stack>
               </TableCell>
-              <TableCell align="center" sx={{ padding: "12px 16px" }}>
+              <TableCell align="center" sx={{ padding: "12px 16px", width: COL_EDITED }}>
                 <Typography variant="body2" color="text.secondary">
                   <Box component="span" sx={visuallyHiddenSx}>Last edited: </Box>
                   {lastEdited}
                 </Typography>
               </TableCell>
-              <TableCell align="center" sx={{ padding: "4px 16px" }} onClick={(e) => e.stopPropagation()}>
+              <TableCell align="center" sx={{ padding: "4px 16px", width: COL_STATUS }} onClick={(e) => e.stopPropagation()}>
                 <Tooltip title={overviewOn ? "Deactivate" : "Activate"}>
                   <Switch
                     checked={overviewOn}
