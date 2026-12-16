@@ -12,6 +12,7 @@ A guide app for graphic design equipment. Students browse **Machines**, pick a *
 - Environments:
   - Production backend `path-ci-graphicdesign` follows branch `main`.
   - Staging backend `graphicdesign-staging` follows branch `Staging-GraphicDesign`.
+  - Production (`main`) has the Machine Overview rearrangement and all later admin/public changes as of commit `8da2820`. This project log is kept on Staging only.
   - Both use the same database and storage. Content edited in one is visible in the other.
 
 ## 2. Naming and hierarchy
@@ -84,7 +85,7 @@ Details:
 - Unlink (removes the link only) versus delete (soft delete to the bin).
 - Share tools: copy link, QR code (PNG download), Canvas embed code (iframe). They are greyed out (tooltip "Activate this entry to share its link") while the entry is deactivated. A machine's shared link points to its overview (`/<machine>/overview`).
 - Information dialogs for items and steps.
-- Homepage and level section titles and subtitles are editable.
+- Homepage and level section titles and subtitles are editable. On a machine's page the Section Title and Subtitle fields sit side by side, with the Add button at the right.
 
 ### Steps editor
 - On a machine's page the Workflows table is preceded by a separate one-row table, "<machine> Overview", with no table head, copy link, QR code and Canvas embed icons, a Last edited date (newest change to the machine's overview or safety steps, "N/A" if none) and a status toggle. The toggle is stored on the machine as `overviewPublished` (missing means on); off hides the overview page and its safety reminders from visitors and greys out the icons. Selecting the name opens an editor titled "<machine> Overview" (subtext beside "+ Add Item" explains the tab) with two tabs, Machine Overview and Quick Safety Reminders, saved on the machine. A workflow's editor has two tabs, Steps and Appendix.
