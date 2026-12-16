@@ -1743,13 +1743,7 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
                   component="h1"
                   sx={{ fontSize: { xs: "1.4rem", sm: "2.25rem", md: "2.5rem" }, lineHeight: { xs: 1.2, sm: 1.235 }, fontWeight: 800, letterSpacing: "-0.02em", color: colors.text, mb: { xs: 0.25, sm: 1 } }}
                 >
-                  {atOverview ? (
-                    // The heading reads "Overview"; screen readers hear the machine's name first ("Roland Overview")
-                    <>
-                      <Box component="span" sx={srOnlySx}>{lastItem?.name ?? ""} </Box>
-                      Overview
-                    </>
-                  ) : (lastItem?.name ?? "")}
+                  {atOverview ? tabLabels.overview : (lastItem?.name ?? "")}
                 </Typography>
                 {activeTab !== "steps" && (
                   // Overview and Appendix have no step counter; keep its height so the strip does not change size between tabs
