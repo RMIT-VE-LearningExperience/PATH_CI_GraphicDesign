@@ -60,7 +60,7 @@ Details:
 - Accordions on Overview and Appendix. All sections open when there are three or fewer. Sub-step boxes sit inside. Anchor ids like `overview-1`, `appendix-2-1`. Deep link with `#id`.
 - Steps tab: step cards with a counter ("STEP X OF Y", main steps only). Sub-steps are numbered 1.1, 1.2 and have anchors like `step-2-1`.
 - Previous and next arrows. On accordion tabs (Overview, Appendix) they move between sections and show only while at least one entry is expanded. On the Steps tab they move between steps.
-- The heading on `/<machine>/overview` reads "Overview"; screen readers hear the machine's name first ("Roland Overview"), through visually hidden text inside the heading.
+- The heading on `/<machine>/overview` is the name of the Overview tab as set in admin (default "Machine Overview"), so renaming the tab changes the heading.
 - Sticky title and tab strip. Pinned footer. Back-to-top button (text and arrow at 600px and above, icon only below).
 - Images: gallery and viewer with previous/next and zoom.
 - Video: YouTube, Vimeo, Canvas Studio embed, or a direct file (see section 7).
@@ -87,7 +87,7 @@ Details:
 - Homepage and level section titles and subtitles are editable.
 
 ### Steps editor
-- On a machine's page the Workflows table is preceded by a separate one-row table, "<machine> Overview", with copy link, QR code and Canvas embed icons and a status toggle. The toggle is stored on the machine as `overviewPublished` (missing means on); off hides the overview page and its safety reminders from visitors and greys out the icons. Selecting the name opens an editor with two tabs, Machine Overview and Quick Safety Reminders, saved on the machine. A workflow's editor has two tabs, Steps and Appendix.
+- On a machine's page the Workflows table is preceded by a separate one-row table, "<machine> Overview", with no table head, copy link, QR code and Canvas embed icons, a Last edited date (newest change to the machine's overview or safety steps, "N/A" if none) and a status toggle. The toggle is stored on the machine as `overviewPublished` (missing means on); off hides the overview page and its safety reminders from visitors and greys out the icons. Selecting the name opens an editor titled "<machine> Overview" (subtext beside "+ Add Item" explains the tab) with two tabs, Machine Overview and Quick Safety Reminders, saved on the machine. A workflow's editor has two tabs, Steps and Appendix.
 - Tabs have inline renaming (pencil, tick, X) and Shown/Hidden switches. Hidden tabs are dimmed. Names up to 40 characters, app-wide. Switching Overview or Safety off hides that content from visitors.
 - Nested drag and drop for steps and sub-steps.
 - Step dialog: title, rich text, multiple images (drag to reorder, crop), video link, step type and parent.

@@ -1061,7 +1061,14 @@ export default function AdminDashboard() {
     const shareable = overviewOn && machineItem.published;
     const name = `${machine.itemName} Overview`;
     const url = `${window.location.origin}/${machineItem.slug ?? machineItem.id}/overview`;
-    const headCell = { fontWeight: 700, color: "#45443F", fontSize: "0.95rem", padding: "16px" } as const;
+    // Last edited: the newest change to the machine's overview or safety content
+    const contentDates = (state?.steps[machineItem.id] ?? [])
+      .filter((x) => x.section === "overview" || x.section === "safety")
+      .map((x) => (x.lastModified ? new Date(x.lastModified).getTime() : 0))
+      .filter((t) => t > 0);
+    const lastEdited = contentDates.length > 0
+      ? new Date(Math.max(...contentDates)).toLocaleDateString("en-AU", { day: "2-digit", month: "short", year: "numeric" })
+      : "N/A";
     const shareButton = (label: string, title: string, icon: React.ReactNode, onClick: () => void) => (
       <Tooltip title={shareable ? title : "Activate this entry to share its link"}>
         <span>
@@ -1074,13 +1081,6 @@ export default function AdminDashboard() {
     return (
       <TableContainer component={Paper} elevation={2} sx={{ borderRadius: 1, overflow: "hidden", mb: 4 }}>
         <Table aria-label={name}>
-          <TableHead>
-            <TableRow sx={{ bgcolor: "#f2f2f2", borderBottom: "2px solid #E5E1D7" }}>
-              <TableCell sx={headCell}>{activeLevels[0]?.singularName ?? "Machine"} Overview</TableCell>
-              <TableCell align="center" sx={{ ...headCell, width: 196 }}><Box component="span" sx={visuallyHiddenSx}>Actions</Box></TableCell>
-              <TableCell align="center" sx={headCell}>Status</TableCell>
-            </TableRow>
-          </TableHead>
           <TableBody>
             <TableRow hover sx={{ cursor: "pointer" }} onClick={() => setOverviewOpen(true)}>
               <TableCell sx={{ padding: "12px 16px" }}>
@@ -1095,11 +1095,18 @@ export default function AdminDashboard() {
                 </Link>
               </TableCell>
               <TableCell align="center" sx={{ padding: "4px 16px" }} onClick={(e) => e.stopPropagation()}>
+                <Box component="span" sx={visuallyHiddenSx}>Actions: </Box>
                 <Stack direction="row" spacing={0.5} justifyContent="center">
                   {features.copyLink && shareButton("Copy link", "Copy link", <ContentCopyIcon fontSize="small" />, () => setCopyLinkTarget({ itemName: name, url }))}
                   {features.qrCode && shareButton("Download QR code", "Download QR code", <QrCodeIcon fontSize="small" />, () => setQrTarget({ itemName: name, url }))}
                   {features.canvasEmbed && shareButton("Embed in Canvas LMS", "Embed in Canvas LMS", <SettingsEthernetIcon fontSize="small" />, () => setEmbedTarget({ itemName: name, url }))}
                 </Stack>
+              </TableCell>
+              <TableCell align="center" sx={{ padding: "12px 16px" }}>
+                <Typography variant="body2" color="text.secondary">
+                  <Box component="span" sx={visuallyHiddenSx}>Last edited: </Box>
+                  {lastEdited}
+                </Typography>
               </TableCell>
               <TableCell align="center" sx={{ padding: "4px 16px" }} onClick={(e) => e.stopPropagation()}>
                 <Tooltip title={overviewOn ? "Deactivate" : "Activate"}>
@@ -1278,7 +1285,7 @@ export default function AdminDashboard() {
     return (
       <Box>
         <Typography variant="h5" component="h2" sx={{ color: "#45443F", fontWeight: 700, mb: 2 }}>
-          {atOverview ? `${parentEntry.itemName} overview` : `Steps: ${parentEntry.itemName}`}
+          {atOverview ? `${parentEntry.itemName} Overview` : `Steps: ${parentEntry.itemName}`}
         </Typography>
 
         {/* Tabs. The pencil at the far right switches every tab into edit mode; the tick and X appear beside it. */}
@@ -1394,7 +1401,7 @@ export default function AdminDashboard() {
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 2, mb: 3 }}>
           <Typography variant="body2" color="text.secondary">
             {stepTab === "overview"
-              ? ""
+              ? "Shown to visitors as an accordion on this machine's overview page, before they choose a workflow."
               : stepTab === "steps"
                 ? "Numbered steps. Drag to reorder, and nest sub-steps under a main step."
                 : stepTab === "appendix"
@@ -1998,7 +2005,7 @@ export default function AdminDashboard() {
             : globalListLevelId
               ? `${activeLevels.find((l) => l.id === globalListLevelId)?.name ?? "Management"} list`
               : atOverview && parentEntry
-                ? `${parentEntry.itemName} overview`
+                ? `${parentEntry.itemName} Overview`
                 : atSteps && parentEntry
                 ? `Steps: ${parentEntry.itemName}`
                 : (currentLevel?.name ?? "Dashboard")}
