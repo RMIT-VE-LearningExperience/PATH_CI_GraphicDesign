@@ -1877,9 +1877,8 @@ export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) 
                       sx={{
                         borderRadius: "8px", border: "none", backgroundColor: colors.cardBg, boxShadow: colors.cardShadow, overflow: "hidden",
                         scrollMarginTop: `${anchorScrollMargin}px`, outline: "none",
-                        // A sub-step sits close under its main step and is indented
+                        // A sub-step sits close under its main step, at the same width
                         mt: index === 0 ? 0 : isMain ? { xs: 3, sm: 4 } : 1,
-                        ml: isMain ? 0 : { xs: 2, sm: 4 },
                       }}
                     >
                       <CardContent sx={{ p: isMain ? { xs: 2.5, sm: 3.5 } : { xs: 2, sm: 2.5 } }}>

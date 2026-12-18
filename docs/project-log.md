@@ -59,7 +59,7 @@ Details:
 - Last location is remembered in `localStorage` (`path_guide_progress_v1`, including whether it was the overview).
 - A workflow page has the tabs Steps and Appendix. A tab that is empty or switched off is hidden. Deep link with `?tab=`. The overview page has no tab row.
 - Accordions on Overview and Appendix. All sections open when there are three or fewer. Sub-step boxes sit inside. Anchor ids like `overview-1`, `appendix-2-1`. Deep link with `#id`.
-- Steps tab: step cards with a counter ("STEP X OF Y", main steps only). Sub-steps are numbered 1.1, 1.2 and have anchors like `step-2-1`.
+- Steps tab: step cards with a counter ("STEP X OF Y", main steps only). Sub-steps are numbered 1.1, 1.2 and have anchors like `step-2-1`. A sub-step card is the same width as its main step, sitting close beneath it.
 - Previous and next arrows. On accordion tabs (Overview, Appendix) they move between sections and show only while at least one entry is expanded. On the Steps tab they move between steps.
 - The heading on `/<machine>/overview` is the name of the Overview tab as set in admin (default "Machine Overview"), so renaming the tab changes the heading.
 - Sticky title and tab strip. Pinned footer. Back-to-top button (text and arrow at 600px and above, icon only below).
