@@ -49,6 +49,7 @@ import { trackEvent } from "./GoogleAnalytics";
 import Footer from "./Footer";
 import type { Item, Level, RelationshipEntry, Step, TutorialState } from "../../lib/tutorial-store";
 import { getVideoEmbedUrl, isDirectVideoFile } from "../../lib/video-embed";
+import { useSingleVideoPlayback } from "../../lib/single-video";
 import { DEFAULT_STEP_TAB_ACTIVE, DEFAULT_STEP_TAB_LABELS, groupSteps, isStepSection, type StepGroup, type StepSection } from "../../lib/step-groups";
 
 // ── Constants ─────────────────────────────────────────────────────────
@@ -516,6 +517,8 @@ function pathIsLive(stack: NavEntry[], st: TutorialState, levelIds: string[]): b
 
 export default function PublicApp({ initialSlugs }: { initialSlugs: string[] }) {
   const router = useRouter();
+  // Only one video plays at a time
+  useSingleVideoPlayback();
 
   const [state, setAppState] = useState<TutorialState | null>(null);
   const [loading, setLoading] = useState(true);

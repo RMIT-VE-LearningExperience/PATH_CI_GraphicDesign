@@ -58,6 +58,7 @@ import { useAuth } from "../auth-provider";
 import { getAuthInstance } from "../../lib/firebase-client";
 import type { Item, Level, RelationshipEntry, Step, TutorialState } from "../../lib/tutorial-store";
 import { getVideoEmbedUrl, isDirectVideoFile } from "../../lib/video-embed";
+import { useSingleVideoPlayback } from "../../lib/single-video";
 import { DEFAULT_STEP_TAB_ACTIVE, DEFAULT_STEP_TAB_LABELS, STEP_SECTIONS, STEP_TAB_LABEL_MAX_LENGTH, groupSteps, type StepSection } from "../../lib/step-groups";
 
 import Sidebar from "./Sidebar";
@@ -223,6 +224,8 @@ const COL_STATUS = 120;
 export default function AdminDashboard() {
   const { user, adminName, loading: authLoading, signOut } = useAuth();
   const router = useRouter();
+  // Only one video plays at a time
+  useSingleVideoPlayback();
 
   const [state, setState] = useState<TutorialState | null>(null);
   const [loading, setLoading] = useState(true);
