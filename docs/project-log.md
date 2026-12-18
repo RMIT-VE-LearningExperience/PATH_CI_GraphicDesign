@@ -124,7 +124,7 @@ All admin routes require an active admin.
 
 Accepted: YouTube (`watch?v=` or `youtu.be`, 11-character id), Vimeo, Canvas Studio embed (`https://*.instructuremedia.com/embed/...`, or a pasted `<iframe>` snippet), and direct `.mp4`, `.webm` or `.ogg` files. An unsupported link blocks Save and shows a message.
 
-One video at a time (`lib/single-video.ts`, hook `useSingleVideoPlayback`, used by the public app and the admin app): starting a video pauses the others. Video files pause directly. YouTube (embed link carries `enablejsapi=1`) and Vimeo report "playing" by postMessage and are paused by postMessage. Canvas Studio players cannot be listened to or paused from outside, so clicking into one counts as starting it, and a Canvas Studio video started earlier is reloaded (back to its start) when another video starts. Tested with simulated player messages; not tested against the live YouTube, Vimeo or Canvas Studio players.
+One video at a time (`lib/single-video.ts`, hook `useSingleVideoPlayback`, used by the public app and the admin app): starting a video pauses the others. Video files pause directly. YouTube (embed link carries `enablejsapi=1`) and Vimeo report "playing" by postMessage and are paused by postMessage. Canvas Studio players cannot be listened to or paused from outside, so clicking into one counts as starting it, and a Canvas Studio video started earlier is reloaded (back to its start) when another video starts. Tested with simulated player messages. Canvas Studio confirmed working on the live player by the project owner; YouTube and Vimeo not yet tried on live players.
 
 ## 8. Settings, secrets and environment variables
 
